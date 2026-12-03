@@ -9,8 +9,11 @@
         <restricted>true</restricted>
         <valueSetDefinition>
             <sorted>false</sorted>
+            <value><fullName>Initiated</fullName><default>false</default><label>Initiated</label></value>
+            <value><fullName>Pending</fullName><default>false</default><label>Pending</label></value>
             <value><fullName>Recorded</fullName><default>true</default><label>Recorded</label></value>
             <value><fullName>Verified</fullName><default>false</default><label>Verified</label></value>
+            <value><fullName>Failed</fullName><default>false</default><label>Failed</label></value>
             <value><fullName>Cancelled</fullName><default>false</default><label>Cancelled</label></value>
             <value><fullName>Refunded</fullName><default>false</default><label>Refunded</label></value>
         </valueSetDefinition>

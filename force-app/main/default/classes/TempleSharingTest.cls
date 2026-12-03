@@ -98,6 +98,78 @@ private class TempleSharingTest {
             for (DonationService.DonationRow dr : visibleDonations) {
                 System.assertNotEquals(templeBId, dr.templeId, 'Temple A Admin must NOT access Temple B donations.');
             }
+
+            // Negative check 1: Temple A Admin attempting direct Apex write against Temple B must be denied
+            Boolean crossTempleBlocked = false;
+            try {
+                DonationService.DonationInput badDon = new DonationService.DonationInput();
+                badDon.templeId = templeBId;
+                badDon.isAnonymous = true;
+                badDon.amount = 100;
+                DonationService.recordDonationAndGenerateReceipt(badDon);
+            } catch (AuraHandledException ex) {
+                crossTempleBlocked = true;
+            }
+            System.assert(crossTempleBlocked, 'Temple A Admin must be denied recording donations at Temple B.');
+        }
+
+        // Negative checks 2-5: Staff/Volunteer, Finance Admin, and isolated Devotee receipt access
+        User staffUser;
+        User financeAdmin;
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            Id staffRoleId = [SELECT Id FROM UserRole WHERE DeveloperName = 'Temple_Operations_Staff' LIMIT 1].Id;
+            Id finRoleId = [SELECT Id FROM UserRole WHERE DeveloperName = 'Peetham_Finance_Administrator' LIMIT 1].Id;
+            staffUser = createRoleUser('stf', 'TC_Temple_Staff_Volunteer', staffRoleId);
+            financeAdmin = createRoleUser('fin', 'TC_Peetham_Finance_Admin', finRoleId);
+        }
+
+        Id expId;
+        Id receiptBId;
+        System.runAs(peethamAdmin) {
+            ExpenseService.ExpenseInput eIn = new ExpenseService.ExpenseInput();
+            eIn.templeId = templeAId;
+            eIn.category = 'Maintenance';
+            eIn.amount = 500;
+            eIn.approvalStatus = 'Submitted';
+            expId = ExpenseService.recordExpense(eIn).Id;
+            receiptBId = [SELECT Id FROM Donation_Receipt__c WHERE Temple__c = :templeBId LIMIT 1].Id;
+        }
+
+        // Staff/Volunteer attempting Expense approval or Donation creation -> Denied; accessing Temple B receipt -> Denied
+        System.runAs(staffUser) {
+            Boolean staffExpenseBlocked = false;
+            try {
+                ExpenseService.updateExpenseStatus(expId, 'Approved');
+            } catch (AuraHandledException ex) {
+                staffExpenseBlocked = true;
+            }
+            System.assert(staffExpenseBlocked, 'Temple Staff must NOT be allowed to approve expenses.');
+
+            Boolean staffDonationBlocked = false;
+            try {
+                DonationService.DonationInput dIn = new DonationService.DonationInput();
+                dIn.templeId = templeAId;
+                dIn.isAnonymous = true;
+                dIn.amount = 200;
+                DonationService.recordDonationAndGenerateReceipt(dIn);
+            } catch (AuraHandledException ex) {
+                staffDonationBlocked = true;
+            }
+            System.assert(staffDonationBlocked, 'Volunteer/Staff must NOT be allowed to record donations.');
+
+            Boolean receiptBlocked = false;
+            try {
+                DevoteePortalController.getPortalReceiptDetails(receiptBId);
+            } catch (AuraHandledException ex) {
+                receiptBlocked = true;
+            }
+            System.assert(receiptBlocked, 'Unauthorized user/devotee must NOT access another devotee receipt.');
+        }
+
+        // Peetham Finance Admin accessing consolidated financial records -> Allowed
+        System.runAs(financeAdmin) {
+            List<DonationService.DonationRow> finRows = DonationService.getDonations(null, null, null);
+            System.assert(!finRows.isEmpty(), 'Peetham Finance Admin must have read access to financial records.');
         }
         Test.stopTest();
     }

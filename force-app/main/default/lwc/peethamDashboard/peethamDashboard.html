@@ -41,7 +41,7 @@
         <lightning-card class="slds-var-m-bottom_medium">
             <div class="slds-var-p-horizontal_medium slds-var-p-vertical_small">
                 <lightning-layout vertical-align="end" pull-to-boundary="small">
-                    <lightning-layout-item size="12" medium-device-size="6" padding="horizontal-small">
+                    <lightning-layout-item size="12" medium-device-size="4" padding="horizontal-small">
                         <lightning-combobox
                             label="Filter by Parent Organization (Peetham / Matha / Endowment Board / Trust)"
                             value={selectedOrgId}
@@ -49,8 +49,16 @@
                             onchange={handleOrgChange}
                         ></lightning-combobox>
                     </lightning-layout-item>
+                    <lightning-layout-item size="12" medium-device-size="3" padding="horizontal-small">
+                        <lightning-combobox
+                            label="Date Range"
+                            value={selectedDatePreset}
+                            options={datePresetOptions}
+                            onchange={handleDatePresetChange}
+                        ></lightning-combobox>
+                    </lightning-layout-item>
                     <template if:true={selectedOrg}>
-                        <lightning-layout-item size="12" medium-device-size="6" padding="horizontal-small">
+                        <lightning-layout-item size="12" medium-device-size="5" padding="horizontal-small">
                             <div class="slds-box slds-box_x-small slds-theme_shade">
                                 <p class="slds-text-body_small">
                                     <strong>Type:</strong> {selectedOrg.Organization_Type__c} &bull;
@@ -85,7 +93,7 @@
                             <lightning-formatted-number value={analytics.totalDonations} format-style="currency" currency-code="INR"></lightning-formatted-number>
                         </p>
                         <p class="slds-text-body_small slds-text-color_weak slds-var-m-top_xx-small">
-                            {dashboard.totalTemples} tracked temples/branches
+                            Managed: {dashboard.managedTemplesCount} &bull; Affiliated: {dashboard.affiliatedTemplesCount} &bull; Branches: {dashboard.branchCount} &bull; Unverified: {dashboard.unverifiedInstitutionsCount}
                         </p>
                     </div>
                 </lightning-layout-item>
@@ -96,7 +104,7 @@
                             <lightning-formatted-number value={analytics.totalExpenses} format-style="currency" currency-code="INR"></lightning-formatted-number>
                         </p>
                         <p class="slds-text-body_small slds-text-color_weak slds-var-m-top_xx-small">
-                            Net Balance:
+                            Net Recorded Collections:
                             <lightning-formatted-number value={analytics.netBalance} format-style="currency" currency-code="INR"></lightning-formatted-number>
                         </p>
                     </div>
@@ -115,7 +123,7 @@
                         <p class="slds-text-title_caps slds-text-color_weak">Registered Organizations</p>
                         <p class="slds-text-heading_large slds-var-m-top_xx-small">{orgCount}</p>
                         <p class="slds-text-body_small slds-text-color_weak slds-var-m-top_xx-small">
-                            {analytics.totalSevaBookings} Sevas &bull; {analytics.totalLowStockItems} Low Stock
+                            {analytics.totalSevaBookings} Sevas &bull; {analytics.totalLowStockItems} Low Stock &bull; {analytics.pendingApprovalsCount} Pending Approvals
                         </p>
                     </div>
                 </lightning-layout-item>

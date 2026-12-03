@@ -2,7 +2,7 @@ import { LightningElement, wire } from 'lwc';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import getPeethams from '@salesforce/apex/TempleService.getPeethams';
 import getAccessibleTemples from '@salesforce/apex/TempleService.getAccessibleTemples';
-import getConsolidatedAnalyticsByOrg from '@salesforce/apex/AnalyticsController.getConsolidatedAnalyticsByOrg';
+import getConsolidatedAnalyticsFiltered from '@salesforce/apex/AnalyticsController.getConsolidatedAnalyticsFiltered';
 import getIncomeExpenditureStatementByOrg from '@salesforce/apex/DonationService.getIncomeExpenditureStatementByOrg';
 import getAnnouncements from '@salesforce/apex/AnnouncementService.getAnnouncements';
 import createAnnouncement from '@salesforce/apex/AnnouncementService.createAnnouncement';
@@ -42,6 +42,7 @@ export default class ReportDashboard extends LightningElement {
 
     organizations = [];
     selectedOrgId = '';
+    selectedDatePreset = 'ALL';
     temples = [];
     analytics;
     statement;
@@ -71,9 +72,46 @@ export default class ReportDashboard extends LightningElement {
         return opts;
     }
 
+    get datePresetOptions() {
+        return [
+            { label: 'All Time', value: 'ALL' },
+            { label: 'Today', value: 'TODAY' },
+            { label: 'This Week', value: 'THIS_WEEK' },
+            { label: 'This Month', value: 'THIS_MONTH' },
+            { label: 'This Financial Year', value: 'THIS_FY' }
+        ];
+    }
+
     handleOrgChange(event) {
         this.selectedOrgId = event.detail.value;
         this.loadData();
+    }
+
+    handleDatePresetChange(event) {
+        this.selectedDatePreset = event.detail.value;
+        this.loadData();
+    }
+
+    computePresetStartDate() {
+        const now = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        const fmt = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+        if (this.selectedDatePreset === 'TODAY') {
+            return fmt(now);
+        }
+        if (this.selectedDatePreset === 'THIS_WEEK') {
+            const start = new Date(now);
+            start.setDate(now.getDate() - now.getDay());
+            return fmt(start);
+        }
+        if (this.selectedDatePreset === 'THIS_MONTH') {
+            return fmt(new Date(now.getFullYear(), now.getMonth(), 1));
+        }
+        if (this.selectedDatePreset === 'THIS_FY') {
+            const fyYear = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+            return fmt(new Date(fyYear, 3, 1));
+        }
+        return null;
     }
 
     connectedCallback() {
@@ -129,9 +167,10 @@ export default class ReportDashboard extends LightningElement {
     async loadData() {
         try {
             const orgId = this.selectedOrgId || null;
+            const startDate = this.computePresetStartDate();
             const [analyticsRes, stmtRes, annRes] = await Promise.all([
-                getConsolidatedAnalyticsByOrg({ organizationId: orgId }),
-                getIncomeExpenditureStatementByOrg({ organizationId: orgId, templeId: null, startDate: null, endDate: null }),
+                getConsolidatedAnalyticsFiltered({ organizationId: orgId, datePreset: this.selectedDatePreset }),
+                getIncomeExpenditureStatementByOrg({ organizationId: orgId, templeId: null, startDate, endDate: null }),
                 getAnnouncements({ templeId: null })
             ]);
             this.analytics = analyticsRes;

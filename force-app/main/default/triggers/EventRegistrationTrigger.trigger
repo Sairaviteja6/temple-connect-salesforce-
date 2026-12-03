@@ -26,23 +26,40 @@ trigger EventRegistrationTrigger on Event_Registration__c (before insert, before
         return;
     }
 
-    Map<Id, Decimal> totalsByEvent = new Map<Id, Decimal>();
+    Map<Id, Decimal> registeredTotals = new Map<Id, Decimal>();
+    Map<Id, Decimal> attendedTotals = new Map<Id, Decimal>();
+    Map<Id, Decimal> cancelledTotals = new Map<Id, Decimal>();
     for (AggregateResult ar : [
-        SELECT Temple_Event__c eventId, SUM(Attendee_Count__c) totalAttendees
+        SELECT Temple_Event__c eventId, Registration_Status__c regStatus, SUM(Attendee_Count__c) totalAttendees
         FROM Event_Registration__c
         WHERE Temple_Event__c IN :eventIds
-          AND Registration_Status__c IN ('Registered', 'Confirmed', 'Attended')
-        GROUP BY Temple_Event__c
+        GROUP BY Temple_Event__c, Registration_Status__c
     ]) {
-        totalsByEvent.put((Id) ar.get('eventId'), (Decimal) ar.get('totalAttendees'));
+        Id evId = (Id) ar.get('eventId');
+        String st = (String) ar.get('regStatus');
+        Decimal cnt = ar.get('totalAttendees') != null ? (Decimal) ar.get('totalAttendees') : 0;
+        if (st == 'Registered' || st == 'Confirmed' || st == 'Attended') {
+            registeredTotals.put(evId, (registeredTotals.containsKey(evId) ? registeredTotals.get(evId) : 0) + cnt);
+        }
+        if (st == 'Attended') {
+            attendedTotals.put(evId, (attendedTotals.containsKey(evId) ? attendedTotals.get(evId) : 0) + cnt);
+        }
+        if (st == 'Cancelled') {
+            cancelledTotals.put(evId, (cancelledTotals.containsKey(evId) ? cancelledTotals.get(evId) : 0) + cnt);
+        }
     }
 
     List<Temple_Event__c> eventsToUpdate = new List<Temple_Event__c>();
     for (Id evId : eventIds) {
         eventsToUpdate.add(new Temple_Event__c(
             Id = evId,
-            Registered_Count__c = totalsByEvent.containsKey(evId) ? totalsByEvent.get(evId) : 0
+            Registered_Count__c = registeredTotals.containsKey(evId) ? registeredTotals.get(evId) : 0,
+            Attended_Count__c = attendedTotals.containsKey(evId) ? attendedTotals.get(evId) : 0,
+            Cancelled_Count__c = cancelledTotals.containsKey(evId) ? cancelledTotals.get(evId) : 0
         ));
     }
     update eventsToUpdate;
+    if (Trigger.isInsert) {
+        TempleSharingService.shareByTemple(Trigger.new, 'Event_Registration__Share', 'Temple__c');
+    }
 }

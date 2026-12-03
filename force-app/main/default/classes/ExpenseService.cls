@@ -58,6 +58,7 @@ public with sharing class ExpenseService {
         if (temples.isEmpty()) {
             throw new AuraHandledException('Target Temple is invalid or inaccessible.');
         }
+        TempleSharingService.assertTempleAccess(input.templeId);
 
         String status = String.isBlank(input.approvalStatus) ? 'Submitted' : input.approvalStatus;
         Expense__c exp = new Expense__c(
@@ -76,7 +77,9 @@ public with sharing class ExpenseService {
 
         SObjectAccessDecision dec = Security.stripInaccessible(AccessType.CREATABLE, new List<Expense__c>{ exp });
         insert dec.getRecords();
-        return (Expense__c) dec.getRecords()[0];
+        Expense__c inserted = (Expense__c) dec.getRecords()[0];
+        TempleSharingService.shareByTemple(new List<SObject>{ inserted }, 'Expense__Share', 'Temple__c');
+        return inserted;
     }
 
     /**

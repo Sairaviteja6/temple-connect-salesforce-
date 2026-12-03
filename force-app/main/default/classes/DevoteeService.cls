@@ -22,6 +22,8 @@ public with sharing class DevoteeService {
         @AuraEnabled public Boolean emailOptIn { get; set; }
         @AuraEnabled public Boolean smsWhatsAppOptIn { get; set; }
         @AuraEnabled public String familyDetails { get; set; }
+        @AuraEnabled public String consentChannel { get; set; }
+        @AuraEnabled public Id existingContactId { get; set; }
     }
 
     public class RegistrationResult {
@@ -268,12 +270,10 @@ public with sharing class DevoteeService {
             String normalizedEmail = String.isBlank(input.email) ? null : input.email.trim().toLowerCase();
             Set<String> phoneCandidates = collectPhoneCandidates(input.phone, input.mobilePhone);
 
-            List<Contact> existingContacts = findMatchingContacts(normalizedEmail, phoneCandidates);
-            Contact devotee;
+            Contact devotee = resolveConfidentContact(input, normalizedEmail, phoneCandidates);
             Boolean isExisting = false;
 
-            if (!existingContacts.isEmpty()) {
-                devotee = existingContacts[0];
+            if (devotee != null) {
                 isExisting = true;
             } else {
                 devotee = buildNewContact(input, normalizedEmail, targetTemple);
@@ -298,7 +298,10 @@ public with sharing class DevoteeService {
                     Membership_Status__c = 'Active',
                     Joined_Date__c = Date.today(),
                     Last_Visit_Date__c = Date.today(),
-                    Communication_Consent__c = input.communicationConsent == true
+                    Communication_Consent__c = input.communicationConsent == true,
+                    Consent_Date__c = input.communicationConsent == true ? System.now() : null,
+                    Consent_Channel__c = String.isBlank(input.consentChannel) ? 'In-Person' : input.consentChannel,
+                    Membership_Source__c = String.isBlank(input.registrationSource) ? 'Admin Entry' : input.registrationSource
                 );
                 insert membership;
                 isNewMembership = true;
@@ -476,7 +479,10 @@ public with sharing class DevoteeService {
                         Membership_Status__c = 'Active',
                         Joined_Date__c = Date.today(),
                         Last_Visit_Date__c = Date.today(),
-                        Communication_Consent__c = row.communicationConsent == true
+                        Communication_Consent__c = row.communicationConsent == true,
+                        Consent_Date__c = row.communicationConsent == true ? System.now() : null,
+                        Consent_Channel__c = String.isBlank(row.consentChannel) ? 'CSV Import' : row.consentChannel,
+                        Membership_Source__c = String.isBlank(row.registrationSource) ? 'Excel Import' : row.registrationSource
                     ));
                 }
             }
@@ -524,58 +530,91 @@ public with sharing class DevoteeService {
 
         private Set<String> collectPhoneCandidates(String phone, String mobilePhone) {
             Set<String> candidates = new Set<String>();
-            if (!String.isBlank(phone)) {
-                String norm = normalizePhone(phone);
-                if (norm != null) {
-                    candidates.add(norm);
+            for (String raw : new List<String>{ phone, mobilePhone }) {
+                if (!String.isBlank(raw)) {
+                    String norm = normalizePhone(raw);
+                    if (norm != null) {
+                        candidates.add(norm);
+                        if (norm.startsWith('+91') && norm.length() == 13) {
+                            candidates.add(norm.substring(3));
+                        }
+                    }
+                    candidates.add(raw.trim());
                 }
-                candidates.add(phone.trim());
-            }
-            if (!String.isBlank(mobilePhone)) {
-                String norm = normalizePhone(mobilePhone);
-                if (norm != null) {
-                    candidates.add(norm);
-                }
-                candidates.add(mobilePhone.trim());
             }
             return candidates;
         }
 
-        private List<Contact> findMatchingContacts(String email, Set<String> phoneCandidates) {
+        private Contact resolveConfidentContact(DevoteeInput input, String email, Set<String> phoneCandidates) {
             Id rtId = getDevoteeRecordTypeId();
-            if (!String.isBlank(email) && !phoneCandidates.isEmpty()) {
-                return [
+            if (input.existingContactId != null) {
+                List<Contact> explicitMatch = [
                     SELECT Id, FirstName, LastName, Email, Phone, MobilePhone
                     FROM Contact
-                    WHERE RecordTypeId = :rtId
-                      AND (Email = :email OR Phone IN :phoneCandidates OR MobilePhone IN :phoneCandidates)
+                    WHERE Id = :input.existingContactId AND RecordTypeId = :rtId
                     LIMIT 1
                 ];
-            } else if (!String.isBlank(email)) {
-                return [
+                if (!explicitMatch.isEmpty()) {
+                    return explicitMatch[0];
+                }
+            }
+            if (!String.isBlank(email)) {
+                List<Contact> emailMatches = [
                     SELECT Id, FirstName, LastName, Email, Phone, MobilePhone
                     FROM Contact
                     WHERE RecordTypeId = :rtId AND Email = :email
-                    LIMIT 1
+                    LIMIT 2
                 ];
-            } else if (!phoneCandidates.isEmpty()) {
-                return [
+                if (emailMatches.size() == 1) {
+                    return emailMatches[0];
+                }
+                if (emailMatches.size() > 1) {
+                    throw new AuraHandledException('Ambiguous email match: multiple devotee profiles share this email. Administrator review required.');
+                }
+            }
+            if (!phoneCandidates.isEmpty()) {
+                List<Contact> phoneMatches = [
                     SELECT Id, FirstName, LastName, Email, Phone, MobilePhone
                     FROM Contact
                     WHERE RecordTypeId = :rtId
                       AND (Phone IN :phoneCandidates OR MobilePhone IN :phoneCandidates)
-                    LIMIT 1
+                    LIMIT 5
                 ];
+                if (phoneMatches.size() > 1) {
+                    throw new AuraHandledException('Ambiguous phone match: multiple devotee profiles share this phone number. Provide a unique Email or confirm the existing devotee.');
+                }
+                if (phoneMatches.size() == 1) {
+                    Contact candidate = phoneMatches[0];
+                    Boolean nameMatches = candidate.LastName != null
+                        && input.lastName != null
+                        && candidate.LastName.trim().equalsIgnoreCase(input.lastName.trim());
+                    if (!nameMatches) {
+                        throw new AuraHandledException(
+                            'Possible shared family phone with ' + candidate.FirstName + ' ' + candidate.LastName +
+                            '. Provide a unique Email to register a separate devotee or select the existing profile.'
+                        );
+                    }
+                    return candidate;
+                }
             }
-            return new List<Contact>();
+            return null;
         }
 
         private String normalizePhone(String rawPhone) {
             if (String.isBlank(rawPhone)) {
                 return null;
             }
-            String digits = rawPhone.replaceAll('[^0-9+]', '');
-            return String.isBlank(digits) ? null : digits;
+            String digits = rawPhone.replaceAll('[^0-9]', '');
+            if (String.isBlank(digits)) {
+                return null;
+            }
+            if (digits.length() == 10) {
+                return '+91' + digits;
+            }
+            if (digits.length() == 12 && digits.startsWith('91')) {
+                return '+' + digits;
+            }
+            return rawPhone.trim().startsWith('+') ? '+' + digits : digits;
         }
     }
 }

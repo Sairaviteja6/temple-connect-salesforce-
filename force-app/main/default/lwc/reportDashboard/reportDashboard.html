@@ -17,6 +17,14 @@
                             onchange={handleOrgChange}
                         ></lightning-combobox>
                     </lightning-layout-item>
+                    <lightning-layout-item size="12" medium-device-size="4" padding="horizontal-small">
+                        <lightning-combobox
+                            label="Date Range"
+                            value={selectedDatePreset}
+                            options={datePresetOptions}
+                            onchange={handleDatePresetChange}
+                        ></lightning-combobox>
+                    </lightning-layout-item>
                 </lightning-layout>
 
                 <template if:true={analytics}>
@@ -39,7 +47,7 @@
                         </lightning-layout-item>
                         <lightning-layout-item size="12" small-device-size="6" large-device-size="3" padding="around-small">
                             <div class="slds-box slds-theme_shade">
-                                <p class="slds-text-title_caps slds-text-color_weak">Net Balance</p>
+                                <p class="slds-text-title_caps slds-text-color_weak">Net Recorded Collections</p>
                                 <p class="slds-text-heading_medium slds-var-m-top_xx-small">
                                     <lightning-formatted-number value={analytics.netBalance} format-style="currency" currency-code="INR"></lightning-formatted-number>
                                 </p>
@@ -51,7 +59,8 @@
                                 <p class="slds-text-body_small slds-var-m-top_xx-small">
                                     Sevas: <strong>{analytics.totalSevaBookings}</strong> &middot;
                                     Events: <strong>{analytics.totalEventRegistrations}</strong> &middot;
-                                    Low Stock: <strong>{analytics.totalLowStockItems}</strong>
+                                    Low Stock: <strong>{analytics.totalLowStockItems}</strong> &middot;
+                                    Pending Approvals: <strong>{analytics.pendingApprovalsCount}</strong>
                                 </p>
                             </div>
                         </lightning-layout-item>

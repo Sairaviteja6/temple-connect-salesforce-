@@ -4,12 +4,17 @@
             <div slot="actions">
                 <template if:true={canManageTemples}>
                     <lightning-button
+                        label="Link Relationship"
+                        onclick={openRelModal}
+                        class="slds-var-m-right_x-small"
+                    ></lightning-button>
+                    <lightning-button
                         label="New Parent Organization"
                         onclick={openOrgModal}
                         class="slds-var-m-right_x-small"
                     ></lightning-button>
                     <lightning-button
-                        label="New Temple / Branch"
+                        label="New Institution / Temple"
                         variant="brand"
                         icon-name="utility:add"
                         onclick={openCreateModal}
@@ -71,6 +76,20 @@
                                 onrowaction={handleOrgRowAction}
                             ></lightning-datatable>
                         </lightning-tab>
+                        <lightning-tab label="Organization Relationships">
+                            <template if:true={hasRelationships}>
+                                <lightning-datatable
+                                    key-field="Id"
+                                    data={relationshipRows}
+                                    columns={relColumns}
+                                    column-widths-mode="auto"
+                                    hide-checkbox-column="true"
+                                ></lightning-datatable>
+                            </template>
+                            <template if:false={hasRelationships}>
+                                <p class="slds-text-color_weak slds-var-p-vertical_medium">No Organization-Institution relationship records found.</p>
+                            </template>
+                        </lightning-tab>
                     </lightning-tabset>
                 </template>
             </div>
@@ -117,7 +136,10 @@
                                 <lightning-input label="Code" required value={newTemple.templeCode} data-field="templeCode" onchange={handleCreateFieldChange}></lightning-input>
                             </div>
                             <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12 slds-var-m-bottom_small">
-                                <lightning-combobox label="Parent Organization" required value={newTemple.parentPeethamId} options={peethamOptions} data-field="parentPeethamId" onchange={handleCreateFieldChange}></lightning-combobox>
+                                <lightning-combobox label="Managing Organization (Optional if Independent)" value={newTemple.parentPeethamId} options={peethamOptions} data-field="parentPeethamId" onchange={handleCreateFieldChange}></lightning-combobox>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12 slds-var-m-bottom_small">
+                                <lightning-combobox label="Institution Type" value={newTemple.institutionType} options={institutionTypeOptions} data-field="institutionType" onchange={handleCreateFieldChange}></lightning-combobox>
                             </div>
                             <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12 slds-var-m-bottom_small">
                                 <lightning-combobox label="Relationship Type" value={newTemple.relationshipType} options={relationshipOptions} data-field="relationshipType" onchange={handleCreateFieldChange}></lightning-combobox>
@@ -180,6 +202,28 @@
                     <footer class="slds-modal__footer">
                         <lightning-button label="Cancel" onclick={closeModals} class="slds-var-m-right_small"></lightning-button>
                         <lightning-button label="Save" variant="brand" onclick={handleUpdateTemple} disabled={isSaving}></lightning-button>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+        <!-- Link Organization Relationship Modal -->
+        <template if:true={showRelModal}>
+            <section role="dialog" tabindex="-1" aria-modal="true" class="slds-modal slds-fade-in-open">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header">
+                        <h2 class="slds-modal__title">Link Managing Organization &amp; Institution</h2>
+                    </header>
+                    <div class="slds-modal__content slds-var-p-around_medium">
+                        <lightning-combobox label="Managing Organization" required value={newRel.organizationId} options={peethamOptions} data-field="organizationId" onchange={handleRelFieldChange} class="slds-var-m-bottom_small"></lightning-combobox>
+                        <lightning-combobox label="Institution / Temple" required value={newRel.institutionId} options={templeSelectOptions} data-field="institutionId" onchange={handleRelFieldChange} class="slds-var-m-bottom_small"></lightning-combobox>
+                        <lightning-combobox label="Relationship Type" required value={newRel.relationshipType} options={relJunctionOptions} data-field="relationshipType" onchange={handleRelFieldChange} class="slds-var-m-bottom_small"></lightning-combobox>
+                        <lightning-combobox label="Verification Status" required value={newRel.verificationStatus} options={verificationOptions} data-field="verificationStatus" onchange={handleRelFieldChange} class="slds-var-m-bottom_small"></lightning-combobox>
+                        <lightning-input type="url" label="Evidence Source URL" value={newRel.sourceUrl} data-field="sourceUrl" onchange={handleRelFieldChange}></lightning-input>
+                    </div>
+                    <footer class="slds-modal__footer">
+                        <lightning-button label="Cancel" onclick={closeModals} class="slds-var-m-right_small"></lightning-button>
+                        <lightning-button label="Link Relationship" variant="brand" onclick={handleCreateRel} disabled={isSaving}></lightning-button>
                     </footer>
                 </div>
             </section>

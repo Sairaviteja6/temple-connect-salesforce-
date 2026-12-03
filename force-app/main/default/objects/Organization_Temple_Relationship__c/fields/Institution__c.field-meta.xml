@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/soap/04/metadata">
+    <fullName>Institution__c</fullName>
+    <deleteConstraint>Restrict</deleteConstraint>
+    <label>Institution</label>
+    <referenceTo>Account</referenceTo>
+    <relationshipLabel>Organization Relationships</relationshipLabel>
+    <relationshipName>Institution_Relationships</relationshipName>
+    <required>true</required>
+    <trackHistory>true</trackHistory>
+    <type>Lookup</type>
+</CustomField>

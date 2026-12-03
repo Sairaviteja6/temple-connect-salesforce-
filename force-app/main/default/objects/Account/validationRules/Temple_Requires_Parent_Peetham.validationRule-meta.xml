@@ -2,8 +2,8 @@
 <ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Temple_Requires_Parent_Peetham</fullName>
     <active>true</active>
-    <description>Every Temple Account must be linked to a Parent Peetham Account.</description>
-    <errorConditionFormula>RecordType.DeveloperName = 'Temple' &amp;&amp; ISBLANK(ParentId)</errorConditionFormula>
+    <description>Non-independent Institution Accounts must link to a Managing Organization.</description>
+    <errorConditionFormula>RecordType.DeveloperName = 'Temple' &amp;&amp; ISBLANK(ParentId) &amp;&amp; TEXT(Relationship_Type__c) != 'Independent'</errorConditionFormula>
     <errorDisplayField>ParentId</errorDisplayField>
-    <errorMessage>A Temple must be associated with a Parent Peetham.</errorMessage>
+    <errorMessage>An Institution must be associated with a Managing Organization unless marked Independent.</errorMessage>
 </ValidationRule>

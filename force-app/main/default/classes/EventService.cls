@@ -87,6 +87,7 @@ public with sharing class EventService {
         if (templeId == null || String.isBlank(name) || startDateTime == null || endDateTime == null) {
             throw new AuraHandledException('Temple, Event Name, Start and End Date/Time are required.');
         }
+        TempleSharingService.assertTempleAccess(templeId);
 
         Temple_Event__c ev = new Temple_Event__c(
             Temple__c = templeId,
@@ -102,7 +103,9 @@ public with sharing class EventService {
         );
         SObjectAccessDecision dec = Security.stripInaccessible(AccessType.CREATABLE, new List<Temple_Event__c>{ ev });
         insert dec.getRecords();
-        return (Temple_Event__c) dec.getRecords()[0];
+        Temple_Event__c inserted = (Temple_Event__c) dec.getRecords()[0];
+        TempleSharingService.shareByTemple(new List<SObject>{ inserted }, 'Temple_Event__Share', 'Temple__c');
+        return inserted;
     }
 
     @AuraEnabled
@@ -174,6 +177,7 @@ public with sharing class EventService {
         if (templeId == null || String.isBlank(roleResponsibility)) {
             throw new AuraHandledException('Temple and Role / Responsibility are required.');
         }
+        TempleSharingService.assertTempleAccess(templeId);
 
         Volunteer_Assignment__c assignRec = new Volunteer_Assignment__c(
             Temple__c = templeId,
@@ -185,7 +189,9 @@ public with sharing class EventService {
         );
         SObjectAccessDecision dec = Security.stripInaccessible(AccessType.CREATABLE, new List<Volunteer_Assignment__c>{ assignRec });
         insert dec.getRecords();
-        return (Volunteer_Assignment__c) dec.getRecords()[0];
+        Volunteer_Assignment__c inserted = (Volunteer_Assignment__c) dec.getRecords()[0];
+        TempleSharingService.shareByTemple(new List<SObject>{ inserted }, 'Volunteer_Assignment__Share', 'Temple__c');
+        return inserted;
     }
 
     @AuraEnabled

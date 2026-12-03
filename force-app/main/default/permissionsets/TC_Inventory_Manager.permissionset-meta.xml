@@ -8,6 +8,8 @@
     <description>Inventory Manager access for temple stock items and stock transactions (restricted from Devotee PII).</description>
     <fieldPermissions><editable>false</editable><field>Account.Daily_Darshan_Timings__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>false</editable><field>Account.District__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>false</editable><field>Account.Institution_Type__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>false</editable><field>Account.Organization_Code__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>false</editable><field>Account.Operational_Status__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>false</editable><field>Account.Organization_Type__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>false</editable><field>Account.Presiding_Deity__c</field><readable>true</readable></fieldPermissions>
@@ -22,6 +24,7 @@
     <fieldPermissions><editable>true</editable><field>Inventory_Item__c.Is_Active__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>false</editable><field>Inventory_Item__c.Is_Low_Stock__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Inventory_Item__c.Item_Code__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Inventory_Item__c.Low_Stock_Alert_Open__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Inventory_Item__c.Minimum_Stock_Level__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Inventory_Item__c.Opening_Stock__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Stock_Transaction__c.Notes__c</field><readable>true</readable></fieldPermissions>

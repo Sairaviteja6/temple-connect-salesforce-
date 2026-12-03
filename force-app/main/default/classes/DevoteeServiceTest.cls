@@ -192,5 +192,28 @@ private class DevoteeServiceTest {
             }
             System.assert(threw, 'Inventory Manager without TC_Manage_Devotees must be denied.');
         }
+
+        // Shared family phone with differing last name without distinct email must raise ambiguous-match guard
+        System.runAs(peethamAdmin) {
+            DevoteeService.DevoteeInput primaryMember = new DevoteeService.DevoteeInput();
+            primaryMember.firstName = 'Suresh';
+            primaryMember.lastName = 'Nair';
+            primaryMember.phone = '+919811112222';
+            primaryMember.templeId = templeId;
+            DevoteeService.registerOrLinkDevotee(primaryMember);
+
+            DevoteeService.DevoteeInput familyOther = new DevoteeService.DevoteeInput();
+            familyOther.firstName = 'Kavya';
+            familyOther.lastName = 'Menon';
+            familyOther.phone = '9811112222';
+            familyOther.templeId = templeId;
+            Boolean blockedAmbiguous = false;
+            try {
+                DevoteeService.registerOrLinkDevotee(familyOther);
+            } catch (AuraHandledException ex) {
+                blockedAmbiguous = true;
+            }
+            System.assert(blockedAmbiguous, 'Differing name on shared phone without distinct email must require admin review.');
+        }
     }
 }

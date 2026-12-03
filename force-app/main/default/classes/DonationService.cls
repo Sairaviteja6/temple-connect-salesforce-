@@ -12,6 +12,8 @@ public with sharing class DonationService {
         @AuraEnabled public String referenceNumber { get; set; }
         @AuraEnabled public String purpose { get; set; }
         @AuraEnabled public String remarks { get; set; }
+        @AuraEnabled public String initialStatus { get; set; }
+        @AuraEnabled public String gatewayName { get; set; }
     }
 
     public class DonationRecordResult {
@@ -108,6 +110,10 @@ public with sharing class DonationService {
         if (temples.isEmpty()) {
             throw new AuraHandledException('Target Temple is invalid or inaccessible.');
         }
+        TempleSharingService.assertTempleAccess(input.templeId);
+
+        String effStatus = String.isBlank(input.initialStatus) ? 'Recorded' : input.initialStatus;
+        Boolean issueNow = (effStatus == 'Recorded' || effStatus == 'Verified');
 
         Donation__c donation = new Donation__c(
             Temple__c = input.templeId,
@@ -118,8 +124,8 @@ public with sharing class DonationService {
             Payment_Mode__c = String.isBlank(input.paymentMode) ? 'Cash' : input.paymentMode,
             Reference_Number__c = input.referenceNumber,
             Donation_Purpose__c = String.isBlank(input.purpose) ? 'General Hundi' : input.purpose,
-            Status__c = 'Recorded',
-            Receipt_Generated__c = true,
+            Status__c = effStatus,
+            Receipt_Generated__c = issueNow,
             Remarks__c = input.remarks
         );
 
@@ -129,6 +135,31 @@ public with sharing class DonationService {
         );
         insert donDecision.getRecords();
         Id donationId = donDecision.getRecords()[0].Id;
+
+        Donation__c insertedDon = [
+            SELECT Id, Name
+            FROM Donation__c
+            WHERE Id = :donationId
+            WITH USER_MODE
+            LIMIT 1
+        ];
+
+        DonationRecordResult result = new DonationRecordResult();
+        result.donationId = donationId;
+        result.donationNumber = insertedDon.Name;
+
+        if (!issueNow) {
+            Payment_Transaction__c ptx = new Payment_Transaction__c(
+                Donation__c = donationId,
+                Gateway_Name__c = String.isBlank(input.gatewayName) ? 'Manual / Gateway Pending' : input.gatewayName,
+                Payment_Status__c = effStatus == 'Failed' ? 'Failed' : 'Pending',
+                Transaction_Amount__c = input.amount,
+                Payment_Reference__c = input.referenceNumber
+            );
+            SObjectAccessDecision ptxDec = Security.stripInaccessible(AccessType.CREATABLE, new List<Payment_Transaction__c>{ ptx });
+            insert ptxDec.getRecords();
+            return result;
+        }
 
         String receiptNumber = generateNextReceiptNumber();
         Donation_Receipt__c receipt = new Donation_Receipt__c(
@@ -147,21 +178,103 @@ public with sharing class DonationService {
             new List<Donation_Receipt__c>{ receipt }
         );
         insert rcptDecision.getRecords();
+        TempleSharingService.shareByTemple(rcptDecision.getRecords(), 'Donation_Receipt__Share', 'Temple__c');
 
-        Donation__c insertedDon = [
-            SELECT Id, Name
+        result.receiptId = rcptDecision.getRecords()[0].Id;
+        result.receiptNumber = receiptNumber;
+        return result;
+    }
+
+    /**
+     * @description Confirms a Pending/Initiated online donation payment and issues a unique official receipt.
+     */
+    @AuraEnabled
+    public static DonationRecordResult confirmPaymentAndIssueReceipt(
+        Id donationId,
+        String gatewayName,
+        String gatewayTxId,
+        String paymentReference
+    ) {
+        if (!FeatureManagement.checkPermission('TC_Manage_Financials')) {
+            throw new AuraHandledException('You do not have permission to confirm donation payments.');
+        }
+        if (donationId == null) {
+            throw new AuraHandledException('Donation ID is required.');
+        }
+
+        List<Donation__c> donations = [
+            SELECT Id, Name, Temple__c, Devotee__c, Is_Anonymous__c, Amount__c, Status__c, Receipt_Generated__c
             FROM Donation__c
             WHERE Id = :donationId
             WITH USER_MODE
             LIMIT 1
         ];
+        if (donations.isEmpty()) {
+            throw new AuraHandledException('Donation not found or inaccessible.');
+        }
+        Donation__c don = donations[0];
 
-        DonationRecordResult result = new DonationRecordResult();
-        result.donationId = donationId;
-        result.receiptId = rcptDecision.getRecords()[0].Id;
-        result.receiptNumber = receiptNumber;
-        result.donationNumber = insertedDon.Name;
-        return result;
+        List<Donation_Receipt__c> existingIssued = [
+            SELECT Id, Receipt_Number__c
+            FROM Donation_Receipt__c
+            WHERE Donation__c = :donationId AND Status__c = 'Issued'
+            WITH USER_MODE
+            LIMIT 1
+        ];
+        if (!existingIssued.isEmpty()) {
+            throw new AuraHandledException('An active receipt has already been issued for this donation.');
+        }
+
+        List<Payment_Transaction__c> ptxs = [
+            SELECT Id, Payment_Status__c
+            FROM Payment_Transaction__c
+            WHERE Donation__c = :donationId
+            WITH USER_MODE
+            LIMIT 1
+        ];
+        Payment_Transaction__c ptx = ptxs.isEmpty() ? new Payment_Transaction__c(Donation__c = donationId, Transaction_Amount__c = don.Amount__c) : ptxs[0];
+        if (!String.isBlank(gatewayName)) ptx.Gateway_Name__c = gatewayName;
+        if (!String.isBlank(gatewayTxId)) ptx.Gateway_Transaction_ID__c = gatewayTxId;
+        if (!String.isBlank(paymentReference)) ptx.Payment_Reference__c = paymentReference;
+        ptx.Payment_Status__c = 'Captured';
+        ptx.Verified_At__c = System.now();
+        if (ptx.Id == null) {
+            SObjectAccessDecision pIns = Security.stripInaccessible(AccessType.CREATABLE, new List<Payment_Transaction__c>{ ptx });
+            insert pIns.getRecords();
+        } else {
+            SObjectAccessDecision pUpd = Security.stripInaccessible(AccessType.UPDATABLE, new List<Payment_Transaction__c>{ ptx });
+            update pUpd.getRecords();
+        }
+
+        Donation__c donUpd = new Donation__c(
+            Id = don.Id,
+            Status__c = 'Recorded',
+            Receipt_Generated__c = true,
+            Reference_Number__c = paymentReference
+        );
+        SObjectAccessDecision dUpdDec = Security.stripInaccessible(AccessType.UPDATABLE, new List<Donation__c>{ donUpd });
+        update dUpdDec.getRecords();
+
+        String receiptNumber = generateNextReceiptNumber();
+        Donation_Receipt__c receipt = new Donation_Receipt__c(
+            Receipt_Number__c = receiptNumber,
+            Donation__c = don.Id,
+            Temple__c = don.Temple__c,
+            Devotee__c = don.Is_Anonymous__c ? null : don.Devotee__c,
+            Receipt_Date__c = Date.today(),
+            Amount__c = don.Amount__c,
+            Issued_By__c = UserInfo.getUserId(),
+            Status__c = 'Issued'
+        );
+        SObjectAccessDecision rDec = Security.stripInaccessible(AccessType.CREATABLE, new List<Donation_Receipt__c>{ receipt });
+        insert rDec.getRecords();
+
+        DonationRecordResult res = new DonationRecordResult();
+        res.donationId = don.Id;
+        res.donationNumber = don.Name;
+        res.receiptId = rDec.getRecords()[0].Id;
+        res.receiptNumber = receiptNumber;
+        return res;
     }
 
     /**
@@ -385,6 +498,9 @@ public with sharing class DonationService {
         if (receiptId == null) {
             throw new AuraHandledException('Receipt ID is required.');
         }
+        if (!Schema.sObjectType.Donation_Receipt__c.isAccessible()) {
+            throw new AuraHandledException('You do not have permission to access donation receipts.');
+        }
 
         List<Donation_Receipt__c> receipts = [
             SELECT Id, Receipt_Number__c, Receipt_Date__c, Amount__c, Status__c,
@@ -471,24 +587,62 @@ public with sharing class DonationService {
     }
 
     private static String generateNextReceiptNumber() {
-        String yearPrefix = 'TC-' + String.valueOf(Date.today().year()) + '-';
-        String likePattern = yearPrefix + '%';
-        List<Donation_Receipt__c> latest = [
-            SELECT Receipt_Number__c
-            FROM Donation_Receipt__c
-            WHERE Receipt_Number__c LIKE :likePattern
-            ORDER BY Receipt_Number__c DESC
-            LIMIT 1
-        ];
+        return new ReceiptCounterHelper().nextReceiptNumber();
+    }
 
-        Integer nextSeq = 1;
-        if (!latest.isEmpty() && latest[0].Receipt_Number__c != null) {
-            String suffix = latest[0].Receipt_Number__c.substringAfter(yearPrefix);
-            if (suffix.isNumeric()) {
-                nextSeq = Integer.valueOf(suffix) + 1;
+    private without sharing class ReceiptCounterHelper {
+        public String nextReceiptNumber() {
+            String yearStr = String.valueOf(Date.today().year());
+            String yearPrefix = 'TC-' + yearStr + '-';
+            String likePattern = yearPrefix + '%';
+
+            List<Receipt_Counter__c> counters = [
+                SELECT Id, Last_Sequence__c
+                FROM Receipt_Counter__c
+                WHERE Counter_Year__c = :yearStr
+                LIMIT 1
+                FOR UPDATE
+            ];
+
+            Receipt_Counter__c counter;
+            if (counters.isEmpty()) {
+                Integer maxExisting = 0;
+                List<Donation_Receipt__c> latest = [
+                    SELECT Receipt_Number__c
+                    FROM Donation_Receipt__c
+                    WHERE Receipt_Number__c LIKE :likePattern
+                    ORDER BY Receipt_Number__c DESC
+                    LIMIT 1
+                ];
+                if (!latest.isEmpty() && latest[0].Receipt_Number__c != null) {
+                    String suffix = latest[0].Receipt_Number__c.substringAfter(yearPrefix);
+                    if (suffix.isNumeric()) {
+                        maxExisting = Integer.valueOf(suffix);
+                    }
+                }
+                counter = new Receipt_Counter__c(
+                    Name = yearStr,
+                    Counter_Year__c = yearStr,
+                    Last_Sequence__c = maxExisting
+                );
+                insert counter;
+                counter = [
+                    SELECT Id, Last_Sequence__c
+                    FROM Receipt_Counter__c
+                    WHERE Id = :counter.Id
+                    LIMIT 1
+                    FOR UPDATE
+                ];
+            } else {
+                counter = counters[0];
             }
+
+            Integer nextSeq = (counter.Last_Sequence__c != null ? Integer.valueOf(counter.Last_Sequence__c) : 0) + 1;
+            counter.Last_Sequence__c = nextSeq;
+            update counter;
+
+            return yearPrefix + String.valueOf(nextSeq).leftPad(6, '0');
         }
-        return yearPrefix + String.valueOf(nextSeq).leftPad(6, '0');
     }
 
     private static List<String> filterBlank(List<String> parts) {

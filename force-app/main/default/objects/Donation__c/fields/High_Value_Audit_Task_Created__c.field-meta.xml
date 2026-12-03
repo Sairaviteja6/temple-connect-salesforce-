@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/soap/04/metadata">
+    <fullName>High_Value_Audit_Task_Created__c</fullName>
+    <defaultValue>false</defaultValue>
+    <label>High-Value Audit Task Created</label>
+    <trackHistory>true</trackHistory>
+    <type>Checkbox</type>
+</CustomField>

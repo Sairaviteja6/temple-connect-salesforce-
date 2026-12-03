@@ -10,6 +10,7 @@
             <layoutItems><behavior>Required</behavior><field>Temple_Code__c</field></layoutItems>
             <layoutItems><behavior>Edit</behavior><field>ParentId</field></layoutItems>
             <layoutItems><behavior>Edit</behavior><field>Organization_Type__c</field></layoutItems>
+            <layoutItems><behavior>Edit</behavior><field>Organization_Code__c</field></layoutItems>
             <layoutItems><behavior>Edit</behavior><field>Relationship_Type__c</field></layoutItems>
         </layoutColumns>
         <layoutColumns>
@@ -28,6 +29,7 @@
         <layoutColumns>
             <layoutItems><behavior>Edit</behavior><field>Verification_Status__c</field></layoutItems>
             <layoutItems><behavior>Edit</behavior><field>Verification_Date__c</field></layoutItems>
+            <layoutItems><behavior>Edit</behavior><field>Last_Verified_Date__c</field></layoutItems>
         </layoutColumns>
         <layoutColumns>
             <layoutItems><behavior>Edit</behavior><field>Published_Scale_Note__c</field></layoutItems>

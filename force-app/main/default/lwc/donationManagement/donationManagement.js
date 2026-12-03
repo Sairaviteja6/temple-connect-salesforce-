@@ -7,6 +7,7 @@ import getDonations from '@salesforce/apex/DonationService.getDonations';
 import getFinancialSummary from '@salesforce/apex/DonationService.getFinancialSummary';
 import recordDonationAndGenerateReceipt from '@salesforce/apex/DonationService.recordDonationAndGenerateReceipt';
 import getReceiptDetails from '@salesforce/apex/DonationService.getReceiptDetails';
+import confirmPaymentAndIssueReceipt from '@salesforce/apex/DonationService.confirmPaymentAndIssueReceipt';
 import voidReceipt from '@salesforce/apex/DonationService.voidReceipt';
 import getCurrentUserContext from '@salesforce/apex/DevoteeService.getCurrentUserContext';
 
@@ -27,6 +28,7 @@ const COLUMNS = [
         type: 'action',
         typeAttributes: {
             rowActions: [
+                { label: 'Confirm Pending Payment', name: 'confirm_payment' },
                 { label: 'View / Print Receipt', name: 'print_receipt' },
                 { label: 'Download PDF Receipt', name: 'pdf_receipt' },
                 { label: 'Void Receipt', name: 'void_receipt' },
@@ -87,8 +89,16 @@ export default class DonationManagement extends NavigationMixin(LightningElement
             paymentMode: 'Cash',
             referenceNumber: '',
             purpose: 'General Hundi',
+            initialStatus: 'Recorded',
             remarks: ''
         };
+    }
+
+    get initialStatusOptions() {
+        return [
+            { label: 'Recorded (Paid & Issue Receipt)', value: 'Recorded' },
+            { label: 'Pending (Awaiting Gateway Confirmation)', value: 'Pending' }
+        ];
     }
 
     get canManageFinancials() {
@@ -199,7 +209,10 @@ export default class DonationManagement extends NavigationMixin(LightningElement
                     amount: Number(this.form.amount)
                 }
             });
-            this.showToast('Receipt Generated', `Donation ${res.donationNumber} recorded. Receipt: ${res.receiptNumber}`, 'success');
+            const msg = res.receiptNumber
+                ? `Donation ${res.donationNumber} recorded. Receipt: ${res.receiptNumber}`
+                : `Donation ${res.donationNumber} logged as Pending Payment (no receipt issued yet).`;
+            this.showToast('Saved', msg, 'success');
             this.showRecordModal = false;
             await this.loadData();
             if (res.receiptId) {
@@ -216,7 +229,29 @@ export default class DonationManagement extends NavigationMixin(LightningElement
     async handleRowAction(event) {
         const action = event.detail.action.name;
         const row = event.detail.row;
-        if (action === 'print_receipt' && row.receiptId) {
+        if (action === 'confirm_payment') {
+            if (row.status !== 'Pending' && row.status !== 'Initiated') {
+                this.showToast('Already Settled', 'Only Pending or Initiated donations need payment confirmation.', 'info');
+                return;
+            }
+            this.isSaving = true;
+            try {
+                const res = await confirmPaymentAndIssueReceipt({
+                    donationId: row.id,
+                    gatewayName: row.paymentMode,
+                    gatewayTxId: row.referenceNumber || `CONF-${Date.now()}`,
+                    paymentReference: row.referenceNumber || `CONF-${Date.now()}`
+                });
+                this.showToast('Payment Confirmed', `Receipt ${res.receiptNumber} issued.`, 'success');
+                await this.loadData();
+                this.receiptData = await getReceiptDetails({ receiptId: res.receiptId });
+                this.showReceiptModal = true;
+            } catch (err) {
+                this.showToast('Error', this.extractError(err), 'error');
+            } finally {
+                this.isSaving = false;
+            }
+        } else if (action === 'print_receipt' && row.receiptId) {
             try {
                 this.receiptData = await getReceiptDetails({ receiptId: row.receiptId });
                 this.showReceiptModal = true;

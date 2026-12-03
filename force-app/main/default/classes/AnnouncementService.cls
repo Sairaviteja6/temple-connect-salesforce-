@@ -4,21 +4,26 @@
 public with sharing class AnnouncementService {
     @AuraEnabled(cacheable=true)
     public static List<Announcement__c> getAnnouncements(Id templeId) {
+        DateTime nowDt = System.now();
         if (templeId != null) {
             return [
-                SELECT Id, Name, Temple__c, Temple__r.Name, Scope__c, Category__c,
-                       Publish_Date__c, Status__c, Message_Body__c, Send_Email_Notification__c
+                SELECT Id, Name, Temple__c, Temple__r.Name, Scope__c, Category__c, Target_Audience__c,
+                       Publish_Date__c, Publish_Start__c, Publish_End__c, Status__c, Message_Body__c,
+                       Send_Email_Notification__c, Email_Sent__c, Published_By__c, Published_By__r.Name
                 FROM Announcement__c
-                WHERE Temple__c = :templeId OR Scope__c = 'Peetham-Wide'
+                WHERE (Temple__c = :templeId OR Scope__c = 'Peetham-Wide')
+                  AND (Publish_End__c = null OR Publish_End__c >= :nowDt)
                 WITH USER_MODE
                 ORDER BY CreatedDate DESC
                 LIMIT 100
             ];
         }
         return [
-            SELECT Id, Name, Temple__c, Temple__r.Name, Scope__c, Category__c,
-                   Publish_Date__c, Status__c, Message_Body__c, Send_Email_Notification__c
+            SELECT Id, Name, Temple__c, Temple__r.Name, Scope__c, Category__c, Target_Audience__c,
+                   Publish_Date__c, Publish_Start__c, Publish_End__c, Status__c, Message_Body__c,
+                   Send_Email_Notification__c, Email_Sent__c, Published_By__c, Published_By__r.Name
             FROM Announcement__c
+            WHERE Publish_End__c = null OR Publish_End__c >= :nowDt
             WITH USER_MODE
             ORDER BY CreatedDate DESC
             LIMIT 100
@@ -50,10 +55,14 @@ public with sharing class AnnouncementService {
             Scope__c = String.isBlank(scope) ? 'Temple-Specific' : scope,
             Temple__c = scope == 'Peetham-Wide' ? null : templeId,
             Category__c = String.isBlank(category) ? 'General Notice' : category,
+            Target_Audience__c = scope == 'Peetham-Wide' ? 'Organization-Wide' : 'Temple-Specific',
             Message_Body__c = messageBody,
             Status__c = isPublished ? 'Published' : 'Draft',
             Publish_Date__c = isPublished ? System.now() : null,
-            Send_Email_Notification__c = sendEmail
+            Publish_Start__c = isPublished ? System.now() : null,
+            Published_By__c = isPublished ? UserInfo.getUserId() : null,
+            Send_Email_Notification__c = sendEmail,
+            Email_Sent__c = sendEmail
         );
 
         SObjectAccessDecision dec = Security.stripInaccessible(AccessType.CREATABLE, new List<Announcement__c>{ ann });

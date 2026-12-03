@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/soap/04/metadata">
+    <fullName>Consent_Channel__c</fullName>
+    <label>Consent Channel</label>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>In-Person</fullName><default>true</default><label>In-Person</label></value>
+            <value><fullName>Web Portal</fullName><default>false</default><label>Web Portal</label></value>
+            <value><fullName>QR Code</fullName><default>false</default><label>QR Code</label></value>
+            <value><fullName>CSV Import</fullName><default>false</default><label>CSV Import</label></value>
+            <value><fullName>Paper Form</fullName><default>false</default><label>Paper Form</label></value>
+            <value><fullName>Phone</fullName><default>false</default><label>Phone</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

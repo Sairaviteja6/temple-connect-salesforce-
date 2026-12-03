@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Flow xmlns="http://soap.sforce.com/soap/04/metadata">
     <apiVersion>62.0</apiVersion>
-    <description>Creates a Finance Audit verification Task whenever a Donation of INR 25,000 or more is recorded with Recorded status.</description>
+    <description>Creates a Finance Audit verification Task once whenever a Donation >= INR 25,000 becomes Recorded and marks High_Value_Audit_Task_Created__c to prevent duplicates.</description>
     <environments>Default</environments>
     <interviewLabel>TC High Value Donation Audit Task {!$Flow.CurrentDateTime}</interviewLabel>
     <label>TC High Value Donation Audit Task</label>
@@ -23,6 +23,9 @@
         <label>Create Audit Verification Task</label>
         <locationX>176</locationX>
         <locationY>323</locationY>
+        <connector>
+            <targetReference>Mark_Audit_Task_Created</targetReference>
+        </connector>
         <inputAssignments>
             <field>Description</field>
             <value>
@@ -62,12 +65,26 @@
         <object>Task</object>
         <storeOutputAutomatically>true</storeOutputAutomatically>
     </recordCreates>
+    <recordUpdates>
+        <name>Mark_Audit_Task_Created</name>
+        <label>Mark Audit Task Created</label>
+        <locationX>176</locationX>
+        <locationY>431</locationY>
+        <inputAssignments>
+            <field>High_Value_Audit_Task_Created__c</field>
+            <value>
+                <booleanValue>true</booleanValue>
+            </value>
+        </inputAssignments>
+        <inputReference>$Record</inputReference>
+    </recordUpdates>
     <start>
         <locationX>50</locationX>
         <locationY>0</locationY>
         <connector>
             <targetReference>Create_Audit_Verification_Task</targetReference>
         </connector>
+        <doesRequireRecordChangedToMeetCriteria>true</doesRequireRecordChangedToMeetCriteria>
         <filterLogic>and</filterLogic>
         <filters>
             <field>Amount__c</field>
@@ -83,8 +100,15 @@
                 <stringValue>Recorded</stringValue>
             </value>
         </filters>
+        <filters>
+            <field>High_Value_Audit_Task_Created__c</field>
+            <operator>EqualTo</operator>
+            <value>
+                <booleanValue>false</booleanValue>
+            </value>
+        </filters>
         <object>Donation__c</object>
-        <recordTriggerType>Create</recordTriggerType>
+        <recordTriggerType>CreateAndUpdate</recordTriggerType>
         <triggerType>RecordAfterSave</triggerType>
     </start>
     <status>Active</status>

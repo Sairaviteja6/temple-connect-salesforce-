@@ -10,9 +10,17 @@
         <valueSetDefinition>
             <sorted>false</sorted>
             <value><fullName>Opening</fullName><default>false</default><label>Opening</label></value>
+            <value><fullName>Opening Stock</fullName><default>false</default><label>Opening Stock</label></value>
             <value><fullName>Purchase / Received</fullName><default>true</default><label>Purchase / Received</label></value>
+            <value><fullName>Purchase</fullName><default>false</default><label>Purchase</label></value>
+            <value><fullName>Received</fullName><default>false</default><label>Received</label></value>
             <value><fullName>Issued / Consumed</fullName><default>false</default><label>Issued / Consumed</label></value>
+            <value><fullName>Issued</fullName><default>false</default><label>Issued</label></value>
+            <value><fullName>Consumed</fullName><default>false</default><label>Consumed</label></value>
+            <value><fullName>Damaged</fullName><default>false</default><label>Damaged</label></value>
+            <value><fullName>Returned</fullName><default>false</default><label>Returned</label></value>
             <value><fullName>Adjustment</fullName><default>false</default><label>Adjustment</label></value>
+            <value><fullName>Stock Adjustment</fullName><default>false</default><label>Stock Adjustment</label></value>
         </valueSetDefinition>
     </valueSet>
 </CustomField>

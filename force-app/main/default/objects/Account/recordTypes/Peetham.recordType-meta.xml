@@ -2,8 +2,8 @@
 <RecordType xmlns="http://soap.sforce.com/soap/04/metadata">
     <fullName>Peetham</fullName>
     <active>true</active>
-    <description>Parent religious organization (Peetham, Matha, Endowment Department, or Temple Trust) managing affiliated temples and branches.</description>
-    <label>Parent Organization (Peetham / Trust / Board)</label>
+    <description>Managing Organization (Peetham, Matha, Endowment Department, or Temple Trust).</description>
+    <label>Managing Organization</label>
     <picklistValues>
         <picklist>Operational_Status__c</picklist>
         <values><fullName>Active</fullName><default>true</default></values>

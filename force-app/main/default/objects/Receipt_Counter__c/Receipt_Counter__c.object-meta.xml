@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/soap/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>Locked sequence counter per calendar year for concurrency-safe Donation Receipt numbering.</description>
+    <enableActivities>false</enableActivities>
+    <enableBulkApi>true</enableBulkApi>
+    <enableHistory>false</enableHistory>
+    <enableReports>false</enableReports>
+    <enableSearch>false</enableSearch>
+    <enableSharing>true</enableSharing>
+    <enableStreamingApi>true</enableStreamingApi>
+    <label>Receipt Counter</label>
+    <nameField>
+        <label>Counter Name</label>
+        <type>Text</type>
+    </nameField>
+    <pluralLabel>Receipt Counters</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

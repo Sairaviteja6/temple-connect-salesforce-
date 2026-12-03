@@ -2,8 +2,16 @@
 <RecordType xmlns="http://soap.sforce.com/soap/04/metadata">
     <fullName>Temple</fullName>
     <active>true</active>
-    <description>Individual Temple, Matha, or Branch managed or affiliated under a Parent Organization.</description>
-    <label>Temple / Branch</label>
+    <description>Individual Temple, Matha Institution, Branch, or Centre.</description>
+    <label>Institution</label>
+    <picklistValues>
+        <picklist>Institution_Type__c</picklist>
+        <values><fullName>Temple</fullName><default>true</default></values>
+        <values><fullName>Matha Institution</fullName><default>false</default></values>
+        <values><fullName>Branch / Centre</fullName><default>false</default></values>
+        <values><fullName>Pathashala</fullName><default>false</default></values>
+        <values><fullName>Other</fullName><default>false</default></values>
+    </picklistValues>
     <picklistValues>
         <picklist>Operational_Status__c</picklist>
         <values><fullName>Active</fullName><default>true</default></values>
@@ -23,6 +31,8 @@
         <values><fullName>Affiliated</fullName><default>false</default></values>
         <values><fullName>Supported</fullName><default>false</default></values>
         <values><fullName>Branch / Centre</fullName><default>false</default></values>
+        <values><fullName>Historically Associated</fullName><default>false</default></values>
+        <values><fullName>Independent</fullName><default>false</default></values>
     </picklistValues>
     <picklistValues>
         <picklist>Verification_Status__c</picklist>

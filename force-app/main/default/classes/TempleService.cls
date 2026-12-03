@@ -12,6 +12,7 @@ public with sharing class TempleService {
         @AuraEnabled public String templeCode;
         @AuraEnabled public String operationalStatus;
         @AuraEnabled public String organizationType;
+        @AuraEnabled public String institutionType;
         @AuraEnabled public String relationshipType;
         @AuraEnabled public String verificationStatus;
         @AuraEnabled public String sourceUrl;
@@ -34,6 +35,11 @@ public with sharing class TempleService {
         @AuraEnabled public List<TempleSummary> temples;
         @AuraEnabled public Integer totalTemples;
         @AuraEnabled public Integer activeTemples;
+        @AuraEnabled public Integer managedTemplesCount = 0;
+        @AuraEnabled public Integer affiliatedTemplesCount = 0;
+        @AuraEnabled public Integer branchCount = 0;
+        @AuraEnabled public Integer supportedCount = 0;
+        @AuraEnabled public Integer unverifiedInstitutionsCount = 0;
         @AuraEnabled public Integer totalUniqueDevotees;
         @AuraEnabled public Integer totalActiveMemberships;
     }
@@ -93,19 +99,30 @@ public with sharing class TempleService {
         Id templeRtId = getTempleRecordTypeId();
         List<Account> temples;
         if (peethamId != null) {
+            Set<Id> linkedInstitutionIds = new Set<Id>();
+            for (Organization_Temple_Relationship__c rel : [
+                SELECT Institution__c
+                FROM Organization_Temple_Relationship__c
+                WHERE Organization__c = :peethamId AND Is_Active__c = true
+                WITH USER_MODE
+            ]) {
+                if (rel.Institution__c != null) {
+                    linkedInstitutionIds.add(rel.Institution__c);
+                }
+            }
             temples = [
-                SELECT Id, Name, Temple_Code__c, Operational_Status__c, Organization_Type__c,
+                SELECT Id, Name, Temple_Code__c, Operational_Status__c, Organization_Type__c, Institution_Type__c,
                        Relationship_Type__c, Verification_Status__c, Source_URL__c, Presiding_Deity__c,
                        Daily_Darshan_Timings__c, Primary_Email__c, Primary_Phone__c, District__c,
                        BillingCity, BillingState, ParentId, Parent.Name, Primary_Admin__c, Primary_Admin__r.Name
                 FROM Account
-                WHERE RecordTypeId = :templeRtId AND ParentId = :peethamId
+                WHERE RecordTypeId = :templeRtId AND (ParentId = :peethamId OR Id IN :linkedInstitutionIds)
                 WITH USER_MODE
                 ORDER BY Name ASC
             ];
         } else {
             temples = [
-                SELECT Id, Name, Temple_Code__c, Operational_Status__c, Organization_Type__c,
+                SELECT Id, Name, Temple_Code__c, Operational_Status__c, Organization_Type__c, Institution_Type__c,
                        Relationship_Type__c, Verification_Status__c, Source_URL__c, Presiding_Deity__c,
                        Daily_Darshan_Timings__c, Primary_Email__c, Primary_Phone__c, District__c,
                        BillingCity, BillingState, ParentId, Parent.Name, Primary_Admin__c, Primary_Admin__r.Name
@@ -128,7 +145,8 @@ public with sharing class TempleService {
     }
 
     /**
-     * @description Returns metrics filtered to a specific Parent Organization or all accessible organizations.
+     * @description Returns metrics filtered to a specific Managing Organization or all accessible organizations,
+     *              accurately separating Verified Managed, Affiliated, Branch, and Unverified institutions.
      */
     @AuraEnabled(cacheable=true)
     public static PeethamDashboardData getOrganizationDashboardMetrics(Id organizationId) {
@@ -139,14 +157,61 @@ public with sharing class TempleService {
 
         Integer activeCount = 0;
         Integer totalMemberships = 0;
+        Set<Id> unverifiedSet = new Set<Id>();
+        Set<Id> templeIdSet = new Set<Id>();
         for (TempleSummary ts : data.temples) {
+            templeIdSet.add(ts.id);
             if (ts.operationalStatus == 'Active') {
                 activeCount++;
+            }
+            if (ts.verificationStatus != 'Verified') {
+                unverifiedSet.add(ts.id);
             }
             totalMemberships += (ts.activeMemberCount != null ? ts.activeMemberCount : 0);
         }
         data.activeTemples = activeCount;
         data.totalActiveMemberships = totalMemberships;
+
+        Set<Id> managedIds = new Set<Id>();
+        Set<Id> affiliatedIds = new Set<Id>();
+        Set<Id> branchIds = new Set<Id>();
+        Set<Id> supportedIds = new Set<Id>();
+
+        List<Organization_Temple_Relationship__c> rels = organizationId != null
+            ? [
+                SELECT Institution__c, Relationship_Type__c, Verification_Status__c
+                FROM Organization_Temple_Relationship__c
+                WHERE Organization__c = :organizationId AND Is_Active__c = true
+                WITH USER_MODE
+            ]
+            : [
+                SELECT Institution__c, Relationship_Type__c, Verification_Status__c
+                FROM Organization_Temple_Relationship__c
+                WHERE Is_Active__c = true AND Institution__c IN :templeIdSet
+                WITH USER_MODE
+            ];
+
+        for (Organization_Temple_Relationship__c r : rels) {
+            if (r.Verification_Status__c != 'Verified') {
+                unverifiedSet.add(r.Institution__c);
+                continue;
+            }
+            if (r.Relationship_Type__c == 'Managed') {
+                managedIds.add(r.Institution__c);
+            } else if (r.Relationship_Type__c == 'Affiliated') {
+                affiliatedIds.add(r.Institution__c);
+            } else if (r.Relationship_Type__c == 'Branch / Centre') {
+                branchIds.add(r.Institution__c);
+            } else if (r.Relationship_Type__c == 'Supported') {
+                supportedIds.add(r.Institution__c);
+            }
+        }
+
+        data.managedTemplesCount = managedIds.size();
+        data.affiliatedTemplesCount = affiliatedIds.size();
+        data.branchCount = branchIds.size();
+        data.supportedCount = supportedIds.size();
+        data.unverifiedInstitutionsCount = unverifiedSet.size();
 
         Id devoteeRtId = DevoteeService.getDevoteeRecordTypeId();
         data.totalUniqueDevotees = [
@@ -168,7 +233,7 @@ public with sharing class TempleService {
         }
 
         List<Account> temples = [
-            SELECT Id, Name, Temple_Code__c, Operational_Status__c, Organization_Type__c,
+            SELECT Id, Name, Temple_Code__c, Operational_Status__c, Organization_Type__c, Institution_Type__c,
                    Relationship_Type__c, Verification_Status__c, Source_URL__c, Presiding_Deity__c,
                    Daily_Darshan_Timings__c, Primary_Email__c, Primary_Phone__c, District__c,
                    BillingCity, BillingState, ParentId, Parent.Name, Primary_Admin__c, Primary_Admin__r.Name
@@ -262,10 +327,12 @@ public with sharing class TempleService {
         if (!FeatureManagement.checkPermission('TC_Manage_Temples')) {
             throw new AuraHandledException('You do not have permission to create or manage Temples.');
         }
-        if (String.isBlank(name) || String.isBlank(templeCode) || parentPeethamId == null) {
-            throw new AuraHandledException('Temple Name, Code, and Parent Organization are required.');
+        if (String.isBlank(name) || String.isBlank(templeCode) || (parentPeethamId == null && relationshipType != 'Independent')) {
+            throw new AuraHandledException('Institution Name, Code, and Managing Organization (unless Independent) are required.');
         }
 
+        String effRel = String.isBlank(relationshipType) ? 'Affiliated' : relationshipType;
+        String effInstType = String.isBlank(organizationType) ? 'Temple' : organizationType;
         Account temple = new Account(
             RecordTypeId = getTempleRecordTypeId(),
             Name = name.trim(),
@@ -273,10 +340,12 @@ public with sharing class TempleService {
             ParentId = parentPeethamId,
             Presiding_Deity__c = presidingDeity,
             Operational_Status__c = String.isBlank(operationalStatus) ? 'Active' : operationalStatus,
-            Organization_Type__c = String.isBlank(organizationType) ? 'Temple' : organizationType,
-            Relationship_Type__c = String.isBlank(relationshipType) ? 'Managed' : relationshipType,
+            Organization_Type__c = effInstType,
+            Institution_Type__c = effInstType,
+            Relationship_Type__c = effRel,
             Verification_Status__c = String.isBlank(verificationStatus) ? 'Pending Verification' : verificationStatus,
             Verification_Date__c = verificationStatus == 'Verified' ? Date.today() : null,
+            Last_Verified_Date__c = verificationStatus == 'Verified' ? Date.today() : null,
             BillingCity = city,
             BillingState = state,
             BillingCountry = 'India',
@@ -318,11 +387,13 @@ public with sharing class TempleService {
             RecordTypeId = getPeethamRecordTypeId(),
             Name = name.trim(),
             Temple_Code__c = orgCode.trim().toUpperCase(),
+            Organization_Code__c = orgCode.trim().toUpperCase(),
             Organization_Type__c = String.isBlank(organizationType) ? 'Peetham' : organizationType,
             Relationship_Type__c = 'Headquarters',
             Operational_Status__c = 'Active',
             Verification_Status__c = 'Verified',
             Verification_Date__c = Date.today(),
+            Last_Verified_Date__c = Date.today(),
             Published_Scale_Note__c = publishedScaleNote,
             Source_URL__c = sourceUrl,
             BillingCity = city,
@@ -336,6 +407,57 @@ public with sharing class TempleService {
         );
         insert decision.getRecords();
         return (Account) decision.getRecords()[0];
+    }
+
+    /**
+     * @description Queries authoritative Organization_Temple_Relationship__c records.
+     */
+    @AuraEnabled(cacheable=true)
+    public static List<Organization_Temple_Relationship__c> getOrganizationRelationships(Id organizationId, Id institutionId) {
+        String q =
+            'SELECT Id, Name, Organization__c, Organization__r.Name, Institution__c, Institution__r.Name, ' +
+            'Relationship_Type__c, Verification_Status__c, Effective_From__c, Effective_To__c, Source_URL__c, Is_Active__c ' +
+            'FROM Organization_Temple_Relationship__c WHERE Id != null';
+        if (organizationId != null) {
+            q += ' AND Organization__c = :organizationId';
+        }
+        if (institutionId != null) {
+            q += ' AND Institution__c = :institutionId';
+        }
+        q += ' WITH USER_MODE ORDER BY Organization__r.Name ASC, Institution__r.Name ASC LIMIT 200';
+        return Database.query(q);
+    }
+
+    /**
+     * @description Links a Managing Organization and an Institution via Organization_Temple_Relationship__c.
+     */
+    @AuraEnabled
+    public static Organization_Temple_Relationship__c linkOrganizationRelationship(
+        Id organizationId,
+        Id institutionId,
+        String relationshipType,
+        String verificationStatus,
+        String sourceUrl
+    ) {
+        if (!FeatureManagement.checkPermission('TC_Manage_Temples')) {
+            throw new AuraHandledException('You do not have permission to link organization relationships.');
+        }
+        if (organizationId == null || institutionId == null || String.isBlank(relationshipType)) {
+            throw new AuraHandledException('Managing Organization, Institution, and Relationship Type are required.');
+        }
+
+        Organization_Temple_Relationship__c rel = new Organization_Temple_Relationship__c(
+            Organization__c = organizationId,
+            Institution__c = institutionId,
+            Relationship_Type__c = relationshipType,
+            Verification_Status__c = String.isBlank(verificationStatus) ? 'Pending Verification' : verificationStatus,
+            Effective_From__c = Date.today(),
+            Source_URL__c = sourceUrl,
+            Is_Active__c = true
+        );
+        SObjectAccessDecision dec = Security.stripInaccessible(AccessType.CREATABLE, new List<Organization_Temple_Relationship__c>{ rel });
+        insert dec.getRecords();
+        return (Organization_Temple_Relationship__c) dec.getRecords()[0];
     }
 
     /**
@@ -439,6 +561,7 @@ public with sharing class TempleService {
             summary.templeCode = t.Temple_Code__c;
             summary.operationalStatus = t.Operational_Status__c;
             summary.organizationType = t.Organization_Type__c;
+            summary.institutionType = t.Institution_Type__c;
             summary.relationshipType = t.Relationship_Type__c;
             summary.verificationStatus = t.Verification_Status__c;
             summary.sourceUrl = t.Source_URL__c;

@@ -60,6 +60,7 @@ public with sharing class InventoryService {
         if (templeId == null || String.isBlank(name)) {
             throw new AuraHandledException('Temple and Item Name are required.');
         }
+        TempleSharingService.assertTempleAccess(templeId);
 
         Decimal openQty = (openingStock != null && openingStock >= 0) ? openingStock : 0;
         Inventory_Item__c item = new Inventory_Item__c(
@@ -76,6 +77,7 @@ public with sharing class InventoryService {
         SObjectAccessDecision dec = Security.stripInaccessible(AccessType.CREATABLE, new List<Inventory_Item__c>{ item });
         insert dec.getRecords();
         Id itemId = dec.getRecords()[0].Id;
+        TempleSharingService.shareByTemple(dec.getRecords(), 'Inventory_Item__Share', 'Temple__c');
 
         if (openQty > 0) {
             recordStockTransaction(itemId, 'Opening', openQty, null, null, 'Initial opening stock', false);
@@ -113,8 +115,9 @@ public with sharing class InventoryService {
 
         Decimal totalCost = unitCost != null ? unitCost * quantity : null;
         Id relatedExpenseId = null;
+        Set<String> purchaseTypes = new Set<String>{ 'Purchase / Received', 'Purchase', 'Received' };
         if (createExpense == true
-            && transactionType == 'Purchase / Received'
+            && purchaseTypes.contains(transactionType)
             && totalCost != null
             && totalCost > 0
             && FeatureManagement.checkPermission('TC_Manage_Financials')) {

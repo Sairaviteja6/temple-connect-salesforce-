@@ -13,21 +13,28 @@
     <isOmniPinnedViewEnabled>false</isOmniPinnedViewEnabled>
     <label>Temple Connect</label>
     <navType>Standard</navType>
+    <!-- Executive & Governance -->
     <tabs>TC_Peetham_Dashboard</tabs>
-    <tabs>TC_Temple_Dashboard</tabs>
     <tabs>TC_Temple_Management</tabs>
+    <tabs>TC_Analytics_Dashboard</tabs>
+    <!-- Temple Operations -->
+    <tabs>TC_Temple_Dashboard</tabs>
     <tabs>TC_Devotee_CRM</tabs>
-    <tabs>TC_Donation_Management</tabs>
-    <tabs>TC_Expense_Management</tabs>
+    <tabs>TC_Devotee_Portal</tabs>
     <tabs>TC_Seva_Management</tabs>
     <tabs>TC_Event_Management</tabs>
+    <!-- Finance & Inventory -->
+    <tabs>TC_Donation_Management</tabs>
+    <tabs>TC_Expense_Management</tabs>
     <tabs>TC_Inventory_Management</tabs>
-    <tabs>TC_Analytics_Dashboard</tabs>
-    <tabs>TC_Devotee_Portal</tabs>
+    <!-- Records & Standard Analytics -->
     <tabs>standard-Account</tabs>
+    <tabs>Organization_Temple_Relationship__c</tabs>
     <tabs>standard-Contact</tabs>
     <tabs>Donation__c</tabs>
+    <tabs>Payment_Transaction__c</tabs>
     <tabs>Expense__c</tabs>
+    <tabs>Seva_Slot__c</tabs>
     <tabs>Seva_Booking__c</tabs>
     <tabs>Temple_Event__c</tabs>
     <tabs>Inventory_Item__c</tabs>

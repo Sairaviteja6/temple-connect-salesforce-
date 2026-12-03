@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/soap/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>Tracks payment gateway lifecycle separately from Donation and Donation Receipt without storing sensitive card or UPI credentials.</description>
+    <enableActivities>false</enableActivities>
+    <enableBulkApi>true</enableBulkApi>
+    <enableHistory>true</enableHistory>
+    <enableReports>true</enableReports>
+    <enableSearch>true</enableSearch>
+    <enableSharing>true</enableSharing>
+    <enableStreamingApi>true</enableStreamingApi>
+    <label>Payment Transaction</label>
+    <nameField>
+        <displayFormat>PTX-{000000}</displayFormat>
+        <label>Transaction Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Payment Transactions</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

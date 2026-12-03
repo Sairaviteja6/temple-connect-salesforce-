@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/soap/04/metadata">
+    <fullName>Institution_Type__c</fullName>
+    <description>Classifies religious institutions (Temple, Matha Institution, Branch / Centre, Pathashala, Other).</description>
+    <label>Institution Type</label>
+    <required>false</required>
+    <trackFeedHistory>false</trackFeedHistory>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>Temple</fullName><default>true</default><label>Temple</label></value>
+            <value><fullName>Matha Institution</fullName><default>false</default><label>Matha Institution</label></value>
+            <value><fullName>Branch / Centre</fullName><default>false</default><label>Branch / Centre</label></value>
+            <value><fullName>Pathashala</fullName><default>false</default><label>Pathashala</label></value>
+            <value><fullName>Other</fullName><default>false</default><label>Other</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

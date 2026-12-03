@@ -83,6 +83,23 @@ private class FinanceServiceTest {
             highValIn.purpose = 'Temple Construction';
             DonationService.DonationRecordResult rec3 = DonationService.recordDonationAndGenerateReceipt(highValIn);
 
+            // Pending online donation -> confirm payment -> issues sequential receipt and triggers audit task once
+            DonationService.DonationInput pendingIn = new DonationService.DonationInput();
+            pendingIn.templeId = temple.Id;
+            pendingIn.devoteeId = devRes.contactId;
+            pendingIn.amount = 30000;
+            pendingIn.paymentMode = 'UPI';
+            pendingIn.initialStatus = 'Pending';
+            pendingIn.gatewayName = 'Razorpay-UPI';
+            pendingIn.purpose = 'Festival';
+            DonationService.DonationRecordResult pendingRes = DonationService.recordDonationAndGenerateReceipt(pendingIn);
+            System.assertEquals(null, pendingRes.receiptId, 'Pending donation must not issue a receipt before confirmation.');
+
+            DonationService.DonationRecordResult confirmedRes = DonationService.confirmPaymentAndIssueReceipt(
+                pendingRes.donationId, 'Razorpay-UPI', 'pay_998877', 'UTR-998877'
+            );
+            System.assertNotEquals(null, confirmedRes.receiptId, 'Confirmed payment must issue an official receipt.');
+
             DonationService.FinancialSummary finSum = DonationService.getFinancialSummary(temple.Id);
             DonationService.IncomeExpenditureStatement stmt = DonationService.getIncomeExpenditureStatement(temple.Id, Date.today().toStartOfMonth(), Date.today());
             DonationService.IncomeExpenditureStatement orgStmt = DonationService.getIncomeExpenditureStatementByOrg(peetham.Id, null, Date.today().toStartOfMonth(), Date.today());
@@ -95,18 +112,20 @@ private class FinanceServiceTest {
             Test.stopTest();
 
             System.assertNotEquals(rec1.receiptNumber, rec2.receiptNumber);
-            System.assertEquals(26500, finSum.totalDonations);
+            System.assertEquals(56500, finSum.totalDonations);
             System.assertEquals(350, finSum.totalExpenses);
-            System.assertEquals(26150, finSum.netBalance);
-            System.assertEquals(26500, stmt.totalIncome);
-            System.assertEquals(26500, orgStmt.totalIncome);
+            System.assertEquals(56150, finSum.netBalance);
+            System.assertEquals(56500, stmt.totalIncome);
+            System.assertEquals(56500, orgStmt.totalIncome);
             System.assertEquals(350, stmt.totalExpenditure);
-            System.assertEquals(26150, stmt.netSurplus);
-            System.assertEquals(3, rows.size());
+            System.assertEquals(56150, stmt.netSurplus);
+            System.assertEquals(4, rows.size());
             System.assertEquals('Sita Devi', printData.donorName);
             System.assertEquals(rec1.receiptNumber, portalPrint.receiptNumber);
             System.assertEquals(1, expenses.size());
             System.assertEquals(1, [SELECT COUNT() FROM Task WHERE WhatId = :rec3.donationId], 'High-value donation Flow must create audit task.');
+            System.assertEquals(1, [SELECT COUNT() FROM Task WHERE WhatId = :pendingRes.donationId], 'Confirmed high-value donation must trigger audit task once.');
+            System.assertEquals(true, [SELECT High_Value_Audit_Task_Created__c FROM Donation__c WHERE Id = :rec3.donationId].High_Value_Audit_Task_Created__c);
 
             Test.setCurrentPage(Page.DonationReceiptPDF);
             ApexPages.currentPage().getParameters().put('id', String.valueOf(rec1.receiptId));

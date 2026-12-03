@@ -111,6 +111,85 @@ public without sharing class TempleSharingService {
         }
     }
 
+    /**
+     * @description Verifies the calling user is authorized to access or write to the given Temple Account.
+     */
+    public static void assertTempleAccess(Id templeId) {
+        if (templeId == null) {
+            throw new AuraHandledException('Target Temple / Institution is required.');
+        }
+        List<Account> accessible = FeatureManagement.checkPermission('TC_Access_Peetham_Command')
+            ? [SELECT Id FROM Account WHERE Id = :templeId AND RecordType.DeveloperName = 'Temple' LIMIT 1]
+            : [SELECT Id FROM Account WHERE Id = :templeId AND RecordType.DeveloperName = 'Temple' WITH USER_MODE LIMIT 1];
+        if (accessible.isEmpty()) {
+            throw new AuraHandledException('Access denied: You are not authorized for this Temple or Institution.');
+        }
+    }
+
+    /**
+     * @description Shares custom object records (e.g., Donation__c, Seva__c, Expense__c) with the
+     *              assigned Primary_Admin__c and matching Public Group for their Temple__c.
+     */
+    public static void shareByTemple(List<SObject> records, String shareApiName, String templeFieldApiName) {
+        if (records == null || records.isEmpty() || String.isBlank(shareApiName)) {
+            return;
+        }
+        Schema.SObjectType shareType = Schema.getGlobalDescribe().get(shareApiName);
+        if (shareType == null) {
+            return;
+        }
+
+        Set<Id> templeIds = new Set<Id>();
+        for (SObject rec : records) {
+            Id tId = (Id) rec.get(templeFieldApiName);
+            if (tId != null) {
+                templeIds.add(tId);
+            }
+        }
+        if (templeIds.isEmpty()) {
+            return;
+        }
+
+        Map<Id, Account> templesById = new Map<Id, Account>([
+            SELECT Id, Primary_Admin__c, Temple_Code__c
+            FROM Account
+            WHERE Id IN :templeIds
+        ]);
+        Map<String, Id> groupIdsByDevName = resolveTempleGroupIds(templesById.values());
+
+        List<SObject> sharesToInsert = new List<SObject>();
+        for (SObject rec : records) {
+            Id recId = (Id) rec.get('Id');
+            Id ownerId = (Id) rec.get('OwnerId');
+            Id tId = (Id) rec.get(templeFieldApiName);
+            Account temple = templesById.get(tId);
+            if (recId == null || temple == null) {
+                continue;
+            }
+
+            Set<Id> principals = new Set<Id>();
+            if (temple.Primary_Admin__c != null && temple.Primary_Admin__c != ownerId) {
+                principals.add(temple.Primary_Admin__c);
+            }
+            String groupName = buildGroupDeveloperName(temple.Temple_Code__c);
+            if (groupName != null && groupIdsByDevName.containsKey(groupName)) {
+                principals.add(groupIdsByDevName.get(groupName));
+            }
+
+            for (Id pId : principals) {
+                SObject sh = shareType.newSObject();
+                sh.put('ParentId', recId);
+                sh.put('UserOrGroupId', pId);
+                sh.put('AccessLevel', 'Edit');
+                sh.put('RowCause', 'Manual');
+                sharesToInsert.add(sh);
+            }
+        }
+        if (!sharesToInsert.isEmpty()) {
+            Database.insert(sharesToInsert, false);
+        }
+    }
+
     private static Map<String, Id> resolveTempleGroupIds(List<Account> temples) {
         Set<String> groupNames = new Set<String>();
         for (Account temple : temples) {

@@ -4,14 +4,29 @@ import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import getAccessibleTemples from '@salesforce/apex/TempleService.getAccessibleTemples';
 import searchDevotees from '@salesforce/apex/DevoteeService.searchDevotees';
 import getSevas from '@salesforce/apex/SevaService.getSevas';
+import getSevaSlots from '@salesforce/apex/SevaService.getSevaSlots';
 import getSevaBookings from '@salesforce/apex/SevaService.getSevaBookings';
 import createSeva from '@salesforce/apex/SevaService.createSeva';
+import createSevaSlot from '@salesforce/apex/SevaService.createSevaSlot';
 import bookSeva from '@salesforce/apex/SevaService.bookSeva';
+import bookSevaSlot from '@salesforce/apex/SevaService.bookSevaSlot';
 import updateBookingStatus from '@salesforce/apex/SevaService.updateBookingStatus';
 import getCurrentUserContext from '@salesforce/apex/DevoteeService.getCurrentUserContext';
 
 const CATEGORIES = ['Archana', 'Abhishekam', 'Homam', 'Pooja', 'Vahana Seva', 'Prasadam', 'Other'];
 const SLOTS = ['Morning', 'Midday', 'Evening', 'Special'];
+
+const SLOT_COLUMNS = [
+    { label: 'Slot #', fieldName: 'Name', initialWidth: 110 },
+    { label: 'Seva', fieldName: 'sevaName' },
+    { label: 'Date', fieldName: 'Slot_Date__c', type: 'date', initialWidth: 115 },
+    { label: 'Timing', fieldName: 'Slot_Label__c' },
+    { label: 'Capacity', fieldName: 'Capacity__c', type: 'number', initialWidth: 95 },
+    { label: 'Booked', fieldName: 'Booked_Quantity__c', type: 'number', initialWidth: 85 },
+    { label: 'Available', fieldName: 'Available_Quantity__c', type: 'number', initialWidth: 95 },
+    { label: 'Status', fieldName: 'Slot_Status__c', initialWidth: 100 },
+    { type: 'button', initialWidth: 110, typeAttributes: { label: 'Book Slot', name: 'book_slot', variant: 'brand' } }
+];
 
 const SEVA_COLUMNS = [
     { label: 'Seva Name', fieldName: 'Name' },
@@ -50,20 +65,24 @@ const BOOKING_COLUMNS = [
 
 export default class SevaManagement extends NavigationMixin(LightningElement) {
     sevaColumns = SEVA_COLUMNS;
+    slotColumns = SLOT_COLUMNS;
     bookingColumns = BOOKING_COLUMNS;
 
     temples = [];
     devotees = [];
     sevas = [];
+    slots = [];
     bookings = [];
     userContext;
 
     templeFilter = 'ALL';
     isSaving = false;
     showSevaModal = false;
+    showSlotModal = false;
     showBookModal = false;
 
     sevaForm = this.blankSevaForm();
+    slotForm = { sevaId: '', slotDate: new Date().toISOString().slice(0, 10), slotLabel: '07:00 AM - 08:00 AM (Morning)', capacity: 20 };
     bookForm = this.blankBookForm();
 
     @wire(getCurrentUserContext)
@@ -134,12 +153,20 @@ export default class SevaManagement extends NavigationMixin(LightningElement) {
         return this.sevas.length > 0;
     }
 
+    get hasSlots() {
+        return this.slots.length > 0;
+    }
+
     get hasBookings() {
         return this.bookings.length > 0;
     }
 
     get sevaRows() {
         return this.sevas.map((s) => ({ ...s, templeName: s.Temple__r?.Name || '' }));
+    }
+
+    get slotRows() {
+        return this.slots.map((sl) => ({ ...sl, sevaName: sl.Seva__r?.Name || '' }));
     }
 
     get bookingRows() {
@@ -161,11 +188,13 @@ export default class SevaManagement extends NavigationMixin(LightningElement) {
     async loadData() {
         try {
             const tId = this.templeFilter === 'ALL' ? null : this.templeFilter;
-            const [sList, bList] = await Promise.all([
+            const [sList, slList, bList] = await Promise.all([
                 getSevas({ templeId: tId }),
+                getSevaSlots({ sevaId: null, templeId: tId, fromDate: null }),
                 getSevaBookings({ templeId: tId })
             ]);
             this.sevas = sList;
+            this.slots = slList;
             this.bookings = bList;
         } catch (err) {
             this.showToast('Error', this.extractError(err), 'error');
@@ -183,19 +212,35 @@ export default class SevaManagement extends NavigationMixin(LightningElement) {
         this.showSevaModal = true;
     }
 
+    openSlotModal() {
+        this.slotForm = {
+            sevaId: this.sevas[0]?.Id || '',
+            slotDate: new Date().toISOString().slice(0, 10),
+            slotLabel: '07:00 AM - 08:00 AM (Morning)',
+            capacity: 20
+        };
+        this.showSlotModal = true;
+    }
+
     openBookModal() {
-        this.bookForm = { ...this.blankBookForm(), sevaId: this.sevas[0]?.Id || '' };
+        this.bookForm = { ...this.blankBookForm(), sevaId: this.sevas[0]?.Id || '', slotId: '' };
         this.showBookModal = true;
     }
 
     closeModals() {
         this.showSevaModal = false;
+        this.showSlotModal = false;
         this.showBookModal = false;
     }
 
     handleSevaFormChange(event) {
         const field = event.currentTarget.dataset.field;
         this.sevaForm = { ...this.sevaForm, [field]: event.detail.value };
+    }
+
+    handleSlotFormChange(event) {
+        const field = event.currentTarget.dataset.field;
+        this.slotForm = { ...this.slotForm, [field]: event.detail.value };
     }
 
     handleBookFormChange(event) {
@@ -228,22 +273,56 @@ export default class SevaManagement extends NavigationMixin(LightningElement) {
         }
     }
 
+    async handleSaveSlot() {
+        if (!this.slotForm.sevaId || !this.slotForm.slotDate || !this.slotForm.capacity) {
+            this.showToast('Validation', 'Seva, Slot Date, and Capacity are required.', 'warning');
+            return;
+        }
+        this.isSaving = true;
+        try {
+            await createSevaSlot({
+                sevaId: this.slotForm.sevaId,
+                slotDate: this.slotForm.slotDate,
+                slotLabel: this.slotForm.slotLabel,
+                capacity: Number(this.slotForm.capacity)
+            });
+            this.showToast('Created', 'Seva slot added.', 'success');
+            this.showSlotModal = false;
+            await this.loadData();
+        } catch (err) {
+            this.showToast('Error', this.extractError(err), 'error');
+        } finally {
+            this.isSaving = false;
+        }
+    }
+
     async handleSaveBooking() {
-        if (!this.bookForm.sevaId || !this.bookForm.devoteeId || !this.bookForm.bookingDate) {
+        if ((!this.bookForm.slotId && !this.bookForm.sevaId) || !this.bookForm.devoteeId || !this.bookForm.bookingDate) {
             this.showToast('Validation', 'Seva, Devotee, and Booking Date are required.', 'warning');
             return;
         }
         this.isSaving = true;
         try {
-            await bookSeva({
-                sevaId: this.bookForm.sevaId,
-                devoteeId: this.bookForm.devoteeId,
-                bookingDate: this.bookForm.bookingDate,
-                slotTime: this.bookForm.slotTime,
-                quantity: Number(this.bookForm.quantity),
-                assignedPriestName: this.bookForm.assignedPriestName,
-                sankalpamNotes: this.bookForm.sankalpamNotes
-            });
+            if (this.bookForm.slotId) {
+                await bookSevaSlot({
+                    slotId: this.bookForm.slotId,
+                    devoteeId: this.bookForm.devoteeId,
+                    quantity: Number(this.bookForm.quantity),
+                    assignedPriestName: this.bookForm.assignedPriestName,
+                    sankalpamNotes: this.bookForm.sankalpamNotes,
+                    initialStatus: 'Confirmed'
+                });
+            } else {
+                await bookSeva({
+                    sevaId: this.bookForm.sevaId,
+                    devoteeId: this.bookForm.devoteeId,
+                    bookingDate: this.bookForm.bookingDate,
+                    slotTime: this.bookForm.slotTime,
+                    quantity: Number(this.bookForm.quantity),
+                    assignedPriestName: this.bookForm.assignedPriestName,
+                    sankalpamNotes: this.bookForm.sankalpamNotes
+                });
+            }
             this.showToast('Confirmed', 'Seva booking confirmed.', 'success');
             this.showBookModal = false;
             await this.loadData();
@@ -251,6 +330,20 @@ export default class SevaManagement extends NavigationMixin(LightningElement) {
             this.showToast('Error', this.extractError(err), 'error');
         } finally {
             this.isSaving = false;
+        }
+    }
+
+    handleSlotRowAction(event) {
+        if (event.detail.action.name === 'book_slot') {
+            const row = event.detail.row;
+            this.bookForm = {
+                ...this.blankBookForm(),
+                sevaId: row.Seva__c,
+                slotId: row.Id,
+                bookingDate: row.Slot_Date__c,
+                slotTime: row.Slot_Label__c
+            };
+            this.showBookModal = true;
         }
     }
 

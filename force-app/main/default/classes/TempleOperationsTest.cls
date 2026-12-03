@@ -186,7 +186,13 @@ private class TempleOperationsTest {
             System.assertEquals(1, hist.receipts.size());
             System.assertEquals(offering.receiptNumber, hist.receipts[0].Receipt_Number__c);
 
-            // Guard assertions: Seva capacity overflow, Event capacity overflow, Negative stock guard
+            // Guard assertions: Seva capacity overflow, slot release on cancellation, Event capacity overflow, Negative stock guard
+            Seva_Slot__c customSlot = SevaService.createSevaSlot(seva.Id, Date.today().addDays(4), '07:00 AM', 3);
+            Seva_Booking__c slotBk = SevaService.bookSevaSlot(customSlot.Id, devRes.contactId, 2, null, 'Morning', 'Pending');
+            System.assertEquals(2, [SELECT Booked_Quantity__c FROM Seva_Slot__c WHERE Id = :customSlot.Id].Booked_Quantity__c);
+            SevaService.updateBookingStatus(slotBk.Id, 'Cancelled');
+            System.assertEquals(0, [SELECT Booked_Quantity__c FROM Seva_Slot__c WHERE Id = :customSlot.Id].Booked_Quantity__c, 'Cancellation must release Seva_Slot__c capacity.');
+
             Boolean sevaBlocked = false;
             try {
                 SevaService.bookSeva(seva.Id, devRes.contactId, Date.today().addDays(1), 'Morning', 5, null, null);
@@ -210,6 +216,25 @@ private class TempleOperationsTest {
                 stockBlocked = true;
             }
             System.assert(stockBlocked, 'Negative stock transaction must be blocked by StockTransactionTrigger.');
+
+            // Low-stock alert flag set & reset upon replenishment + filtered analytics check
+            InventoryService.recordStockTransaction(item.Id, 'Issued / Consumed', 4, null, null, 'Drop below min', false);
+            Inventory_Item__c lowItem = [SELECT Current_Stock__c, Is_Low_Stock__c, Low_Stock_Alert_Open__c FROM Inventory_Item__c WHERE Id = :item.Id];
+            System.assertEquals(1, lowItem.Current_Stock__c);
+            System.assertEquals(true, lowItem.Is_Low_Stock__c);
+            System.assertEquals(true, lowItem.Low_Stock_Alert_Open__c, 'Flow must open low-stock alert flag.');
+
+            InventoryService.recordStockTransaction(item.Id, 'Purchase / Received', 5, 200, 'Supplier', 'Replenish stock', true);
+            Inventory_Item__c restockedItem = [SELECT Current_Stock__c, Is_Low_Stock__c, Low_Stock_Alert_Open__c FROM Inventory_Item__c WHERE Id = :item.Id];
+            System.assertEquals(6, restockedItem.Current_Stock__c);
+            System.assertEquals(false, restockedItem.Is_Low_Stock__c);
+            System.assertEquals(false, restockedItem.Low_Stock_Alert_Open__c, 'Reset flow must clear low-stock alert flag on replenishment.');
+
+            AnalyticsController.ConsolidatedAnalytics fyAnalytics = AnalyticsController.getConsolidatedAnalyticsFiltered(peetham.Id, 'THIS_FY');
+            AnalyticsController.ConsolidatedAnalytics todayAnalytics = AnalyticsController.getConsolidatedAnalyticsFiltered(peetham.Id, 'TODAY');
+            System.assertEquals('THIS_FY', fyAnalytics.datePreset);
+            System.assertEquals(1116, todayAnalytics.totalDonations, 'TODAY preset must include offering recorded today.');
+            System.assertEquals(1, fyAnalytics.pendingApprovalsCount, 'Pending expense approval count must reflect submitted purchase expense.');
             Test.stopTest();
         }
     }

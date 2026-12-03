@@ -4,6 +4,7 @@
             <div slot="actions">
                 <template if:true={canManageSevas}>
                     <lightning-button label="New Seva" onclick={openCreateSevaModal} class="slds-var-m-right_x-small"></lightning-button>
+                    <lightning-button label="New Time Slot" onclick={openSlotModal} class="slds-var-m-right_x-small"></lightning-button>
                     <lightning-button label="Book Seva" variant="brand" icon-name="utility:add" onclick={openBookModal}></lightning-button>
                 </template>
             </div>
@@ -25,6 +26,14 @@
                         </template>
                         <template if:false={hasSevas}>
                             <p class="slds-text-color_weak slds-var-p-vertical_medium">No Sevas configured yet.</p>
+                        </template>
+                    </lightning-tab>
+                    <lightning-tab label="Seva Slots (Capacity)">
+                        <template if:true={hasSlots}>
+                            <lightning-datatable key-field="Id" data={slotRows} columns={slotColumns} hide-checkbox-column="true" onrowaction={handleSlotRowAction}></lightning-datatable>
+                        </template>
+                        <template if:false={hasSlots}>
+                            <p class="slds-text-color_weak slds-var-p-vertical_medium">No time-specific Seva slots created yet.</p>
                         </template>
                     </lightning-tab>
                     <lightning-tab label="Seva Bookings">
@@ -78,6 +87,25 @@
                     <footer class="slds-modal__footer">
                         <lightning-button label="Cancel" onclick={closeModals} class="slds-var-m-right_small"></lightning-button>
                         <lightning-button label="Confirm Booking" variant="brand" onclick={handleSaveBooking} disabled={isSaving}></lightning-button>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+        <!-- New Seva Slot Modal -->
+        <template if:true={showSlotModal}>
+            <section role="dialog" tabindex="-1" aria-modal="true" class="slds-modal slds-fade-in-open">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header"><h2 class="slds-modal__title">Create Time-Specific Seva Slot</h2></header>
+                    <div class="slds-modal__content slds-var-p-around_medium">
+                        <lightning-combobox label="Seva" required value={slotForm.sevaId} options={sevaOptions} data-field="sevaId" onchange={handleSlotFormChange} class="slds-var-m-bottom_small"></lightning-combobox>
+                        <lightning-input type="date" label="Slot Date" required value={slotForm.slotDate} data-field="slotDate" onchange={handleSlotFormChange} class="slds-var-m-bottom_small"></lightning-input>
+                        <lightning-input label="Slot Timing / Label" required placeholder="e.g., 07:00 AM - 08:30 AM (Morning)" value={slotForm.slotLabel} data-field="slotLabel" onchange={handleSlotFormChange} class="slds-var-m-bottom_small"></lightning-input>
+                        <lightning-input type="number" min="1" label="Slot Capacity" required value={slotForm.capacity} data-field="capacity" onchange={handleSlotFormChange}></lightning-input>
+                    </div>
+                    <footer class="slds-modal__footer">
+                        <lightning-button label="Cancel" onclick={closeModals} class="slds-var-m-right_small"></lightning-button>
+                        <lightning-button label="Create Slot" variant="brand" onclick={handleSaveSlot} disabled={isSaving}></lightning-button>
                     </footer>
                 </div>
             </section>

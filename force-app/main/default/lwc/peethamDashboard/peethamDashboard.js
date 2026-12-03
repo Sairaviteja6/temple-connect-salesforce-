@@ -1,7 +1,7 @@
 import { LightningElement } from 'lwc';
 import { NavigationMixin } from 'lightning/navigation';
 import getOrganizationDashboardMetrics from '@salesforce/apex/TempleService.getOrganizationDashboardMetrics';
-import getConsolidatedAnalyticsByOrg from '@salesforce/apex/AnalyticsController.getConsolidatedAnalyticsByOrg';
+import getConsolidatedAnalyticsFiltered from '@salesforce/apex/AnalyticsController.getConsolidatedAnalyticsFiltered';
 
 const COLUMNS = [
     { label: 'Code', fieldName: 'templeCode' },
@@ -34,10 +34,21 @@ export default class PeethamDashboard extends NavigationMixin(LightningElement) 
     columns = COLUMNS;
     orgColumns = ORG_COLUMNS;
     selectedOrgId = 'ALL';
+    selectedDatePreset = 'ALL';
     dashboard;
     analytics;
     errorMessage;
     isLoading = true;
+
+    get datePresetOptions() {
+        return [
+            { label: 'All Time', value: 'ALL' },
+            { label: 'Today', value: 'TODAY' },
+            { label: 'This Week', value: 'THIS_WEEK' },
+            { label: 'This Month', value: 'THIS_MONTH' },
+            { label: 'This Financial Year', value: 'THIS_FY' }
+        ];
+    }
 
     connectedCallback() {
         this.loadData();
@@ -50,7 +61,7 @@ export default class PeethamDashboard extends NavigationMixin(LightningElement) 
             const orgParam = this.selectedOrgId === 'ALL' ? null : this.selectedOrgId;
             const [dash, anal] = await Promise.all([
                 getOrganizationDashboardMetrics({ organizationId: orgParam }),
-                getConsolidatedAnalyticsByOrg({ organizationId: orgParam })
+                getConsolidatedAnalyticsFiltered({ organizationId: orgParam, datePreset: this.selectedDatePreset })
             ]);
             this.dashboard = dash;
             this.analytics = anal;
@@ -117,6 +128,11 @@ export default class PeethamDashboard extends NavigationMixin(LightningElement) 
 
     handleOrgChange(event) {
         this.selectedOrgId = event.detail.value;
+        this.loadData();
+    }
+
+    handleDatePresetChange(event) {
+        this.selectedDatePreset = event.detail.value;
         this.loadData();
     }
 

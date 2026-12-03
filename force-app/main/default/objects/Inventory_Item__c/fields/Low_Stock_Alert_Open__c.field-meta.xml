@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/soap/04/metadata">
+    <fullName>Low_Stock_Alert_Open__c</fullName>
+    <defaultValue>false</defaultValue>
+    <label>Low Stock Alert Open</label>
+    <trackHistory>true</trackHistory>
+    <type>Checkbox</type>
+</CustomField>

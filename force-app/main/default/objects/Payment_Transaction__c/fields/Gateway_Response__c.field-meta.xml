@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/soap/04/metadata">
+    <fullName>Gateway_Response__c</fullName>
+    <description>Non-sensitive gateway status payload for reconciliation; never store card PAN, CVV, or UPI PINs.</description>
+    <label>Gateway Response</label>
+    <length>2000</length>
+    <trackHistory>false</trackHistory>
+    <type>LongTextArea</type>
+    <visibleLines>3</visibleLines>
+</CustomField>

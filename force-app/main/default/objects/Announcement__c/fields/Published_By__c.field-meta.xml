@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/soap/04/metadata">
+    <fullName>Published_By__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <label>Published By</label>
+    <referenceTo>User</referenceTo>
+    <relationshipName>Published_Announcements</relationshipName>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <type>Lookup</type>
+</CustomField>

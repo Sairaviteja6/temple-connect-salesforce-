@@ -1,7 +1,8 @@
 /**
- * @description Updates Temple_Membership__c.Last_Visit_Date__c when a known devotee makes a donation.
+ * @description Shares Donations by Temple__c and updates Temple_Membership__c.Last_Visit_Date__c.
  */
 trigger DonationTrigger on Donation__c (after insert) {
+    TempleSharingService.shareByTemple(Trigger.new, 'Donation__Share', 'Temple__c');
     Set<String> membershipKeys = new Set<String>();
     for (Donation__c d : Trigger.new) {
         if (d.Is_Anonymous__c == false && d.Devotee__c != null && d.Temple__c != null) {

@@ -20,6 +20,7 @@ trigger StockTransactionTrigger on Stock_Transaction__c (after insert) {
         FOR UPDATE
     ]);
 
+    Set<String> outgoingTypes = new Set<String>{ 'Issued / Consumed', 'Issued', 'Consumed', 'Damaged' };
     for (Stock_Transaction__c tx : Trigger.new) {
         Inventory_Item__c item = itemsById.get(tx.Inventory_Item__c);
         if (item == null) {
@@ -28,7 +29,7 @@ trigger StockTransactionTrigger on Stock_Transaction__c (after insert) {
         Decimal currentVal = item.Current_Stock__c != null ? item.Current_Stock__c : 0;
         Decimal qty = tx.Quantity__c != null ? tx.Quantity__c : 0;
 
-        if (tx.Transaction_Type__c == 'Issued / Consumed') {
+        if (outgoingTypes.contains(tx.Transaction_Type__c)) {
             if (currentVal - qty < 0) {
                 tx.addError('Insufficient stock. Current available stock is ' + currentVal);
                 continue;
@@ -40,4 +41,5 @@ trigger StockTransactionTrigger on Stock_Transaction__c (after insert) {
     }
 
     update itemsById.values();
+    TempleSharingService.shareByTemple(Trigger.new, 'Stock_Transaction__Share', 'Temple__c');
 }

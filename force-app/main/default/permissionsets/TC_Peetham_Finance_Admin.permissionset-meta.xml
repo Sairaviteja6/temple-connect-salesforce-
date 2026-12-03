@@ -13,6 +13,9 @@
     <description>Consolidated financial visibility across all Peetham temples.</description>
     <fieldPermissions><editable>false</editable><field>Account.Daily_Darshan_Timings__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>false</editable><field>Account.District__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>false</editable><field>Account.Institution_Type__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>false</editable><field>Account.Last_Verified_Date__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>false</editable><field>Account.Organization_Code__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>false</editable><field>Account.Operational_Status__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>false</editable><field>Account.Organization_Type__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>false</editable><field>Account.Presiding_Deity__c</field><readable>true</readable></fieldPermissions>
@@ -31,6 +34,7 @@
     <fieldPermissions><editable>true</editable><field>Donation_Receipt__c.Void_Reason__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Donation__c.Devotee__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Donation__c.Donation_Purpose__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>false</editable><field>Donation__c.High_Value_Audit_Task_Created__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Donation__c.Is_Anonymous__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Donation__c.Receipt_Generated__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Donation__c.Reference_Number__c</field><readable>true</readable></fieldPermissions>
@@ -46,6 +50,8 @@
     <objectPermissions><allowCreate>true</allowCreate><allowDelete>false</allowDelete><allowEdit>true</allowEdit><allowRead>true</allowRead><modifyAllRecords>false</modifyAllRecords><object>Donation_Receipt__c</object><viewAllRecords>true</viewAllRecords></objectPermissions>
     <objectPermissions><allowCreate>true</allowCreate><allowDelete>false</allowDelete><allowEdit>true</allowEdit><allowRead>true</allowRead><modifyAllRecords>false</modifyAllRecords><object>Donation__c</object><viewAllRecords>true</viewAllRecords></objectPermissions>
     <objectPermissions><allowCreate>true</allowCreate><allowDelete>false</allowDelete><allowEdit>true</allowEdit><allowRead>true</allowRead><modifyAllRecords>false</modifyAllRecords><object>Expense__c</object><viewAllRecords>true</viewAllRecords></objectPermissions>
+    <objectPermissions><allowCreate>false</allowCreate><allowDelete>false</allowDelete><allowEdit>false</allowEdit><allowRead>true</allowRead><modifyAllRecords>false</modifyAllRecords><object>Organization_Temple_Relationship__c</object><viewAllRecords>true</viewAllRecords></objectPermissions>
+    <objectPermissions><allowCreate>true</allowCreate><allowDelete>false</allowDelete><allowEdit>true</allowEdit><allowRead>true</allowRead><modifyAllRecords>false</modifyAllRecords><object>Payment_Transaction__c</object><viewAllRecords>true</viewAllRecords></objectPermissions>
     <objectPermissions><allowCreate>false</allowCreate><allowDelete>false</allowDelete><allowEdit>false</allowEdit><allowRead>true</allowRead><modifyAllRecords>false</modifyAllRecords><object>Temple_Membership__c</object><viewAllRecords>true</viewAllRecords></objectPermissions>
     <pageAccesses><apexPage>DonationReceiptPDF</apexPage><enabled>true</enabled></pageAccesses>
     <recordTypeVisibilities><recordType>Account.Peetham</recordType><visible>true</visible></recordTypeVisibilities>

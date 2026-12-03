@@ -8,6 +8,8 @@ import getInternalUsers from '@salesforce/apex/TempleService.getInternalUsers';
 import createTempleWithClassification from '@salesforce/apex/TempleService.createTempleWithClassification';
 import createParentOrganization from '@salesforce/apex/TempleService.createParentOrganization';
 import updateTempleDetails from '@salesforce/apex/TempleService.updateTempleDetails';
+import getOrganizationRelationships from '@salesforce/apex/TempleService.getOrganizationRelationships';
+import linkOrganizationRelationship from '@salesforce/apex/TempleService.linkOrganizationRelationship';
 import getCurrentUserContext from '@salesforce/apex/DevoteeService.getCurrentUserContext';
 
 const STATUS_OPTIONS = [
@@ -17,7 +19,9 @@ const STATUS_OPTIONS = [
     { label: 'Upcoming', value: 'Upcoming' }
 ];
 const ORG_TYPE_OPTIONS = ['Peetham', 'Matha', 'Endowment Department', 'Temple Trust'].map((v) => ({ label: v, value: v }));
-const REL_OPTIONS = ['Managed', 'Affiliated', 'Supported', 'Branch / Centre'].map((v) => ({ label: v, value: v }));
+const INST_TYPE_OPTIONS = ['Temple', 'Matha Institution', 'Branch / Centre', 'Pathashala', 'Other'].map((v) => ({ label: v, value: v }));
+const REL_OPTIONS = ['Managed', 'Affiliated', 'Supported', 'Branch / Centre', 'Historically Associated', 'Independent'].map((v) => ({ label: v, value: v }));
+const REL_JUNCTION_OPTIONS = ['Managed', 'Affiliated', 'Supported', 'Branch / Centre', 'Historically Associated'].map((v) => ({ label: v, value: v }));
 const VERIF_OPTIONS = ['Verified', 'Unverified', 'Pending Verification'].map((v) => ({ label: v, value: v }));
 
 const COLUMNS = [
@@ -49,15 +53,27 @@ const ORG_COLUMNS = [
     { type: 'button', typeAttributes: { label: 'Open', name: 'view', variant: 'base' } }
 ];
 
+const REL_COLUMNS = [
+    { label: 'Rel #', fieldName: 'Name' },
+    { label: 'Managing Organization', fieldName: 'orgName' },
+    { label: 'Institution', fieldName: 'instName' },
+    { label: 'Relationship Type', fieldName: 'Relationship_Type__c' },
+    { label: 'Verification', fieldName: 'Verification_Status__c' },
+    { label: 'Active', fieldName: 'Is_Active__c', type: 'boolean' }
+];
+
 export default class TempleManagement extends NavigationMixin(LightningElement) {
     columns = COLUMNS;
     orgColumns = ORG_COLUMNS;
+    relColumns = REL_COLUMNS;
     temples = [];
     peethams = [];
+    relationships = [];
     users = [];
     userContext;
     wiredTemplesResult;
     wiredPeethamsResult;
+    wiredRelsResult;
 
     searchTerm = '';
     statusFilter = 'ALL';
@@ -67,8 +83,10 @@ export default class TempleManagement extends NavigationMixin(LightningElement) 
     showOrgModal = false;
     showCreateModal = false;
     showEditModal = false;
+    showRelModal = false;
     newOrg = this.blankOrg();
     newTemple = this.blankTemple();
+    newRel = { organizationId: '', institutionId: '', relationshipType: 'Affiliated', verificationStatus: 'Verified', sourceUrl: '' };
     editTemple = {};
 
     @wire(getCurrentUserContext)
@@ -98,6 +116,12 @@ export default class TempleManagement extends NavigationMixin(LightningElement) 
         }
     }
 
+    @wire(getOrganizationRelationships, { organizationId: null, institutionId: null })
+    wiredRelationships(result) {
+        this.wiredRelsResult = result;
+        if (result.data) this.relationships = result.data;
+    }
+
     blankOrg() {
         return { name: '', orgCode: '', organizationType: 'Peetham', city: '', state: '', publishedScaleNote: '', sourceUrl: '' };
     }
@@ -109,7 +133,8 @@ export default class TempleManagement extends NavigationMixin(LightningElement) 
             parentPeethamId: this.peethams?.length ? this.peethams[0].Id : '',
             presidingDeity: '',
             operationalStatus: 'Active',
-            relationshipType: 'Managed',
+            institutionType: 'Temple',
+            relationshipType: 'Affiliated',
             verificationStatus: 'Verified',
             city: '',
             state: '',
@@ -130,14 +155,33 @@ export default class TempleManagement extends NavigationMixin(LightningElement) 
     get orgTypeOptions() {
         return ORG_TYPE_OPTIONS;
     }
+    get institutionTypeOptions() {
+        return INST_TYPE_OPTIONS;
+    }
     get relationshipOptions() {
         return REL_OPTIONS;
+    }
+    get relJunctionOptions() {
+        return REL_JUNCTION_OPTIONS;
     }
     get verificationOptions() {
         return VERIF_OPTIONS;
     }
     get peethamOptions() {
         return (this.peethams || []).map((p) => ({ label: `${p.Name} (${p.Organization_Type__c || ''})`, value: p.Id }));
+    }
+    get templeSelectOptions() {
+        return (this.temples || []).map((t) => ({ label: `${t.name} (${t.templeCode})`, value: t.id }));
+    }
+    get relationshipRows() {
+        return (this.relationships || []).map((r) => ({
+            ...r,
+            orgName: r.Organization__r?.Name || '',
+            instName: r.Institution__r?.Name || ''
+        }));
+    }
+    get hasRelationships() {
+        return this.relationships.length > 0;
     }
     get userOptions() {
         return [{ label: '-- Unassigned --', value: '' }, ...(this.users || []).map((u) => ({ label: u.name, value: u.id }))];
@@ -180,6 +224,17 @@ export default class TempleManagement extends NavigationMixin(LightningElement) 
     openOrgModal() {
         this.newOrg = this.blankOrg();
         this.showOrgModal = true;
+    }
+
+    openRelModal() {
+        this.newRel = {
+            organizationId: this.peethams[0]?.Id || '',
+            institutionId: this.temples[0]?.id || '',
+            relationshipType: 'Affiliated',
+            verificationStatus: 'Verified',
+            sourceUrl: ''
+        };
+        this.showRelModal = true;
     }
 
     openCreateModal() {
@@ -228,11 +283,16 @@ export default class TempleManagement extends NavigationMixin(LightningElement) 
         this.showOrgModal = false;
         this.showCreateModal = false;
         this.showEditModal = false;
+        this.showRelModal = false;
     }
 
     handleOrgFieldChange(event) {
         const field = event.currentTarget.dataset.field;
         this.newOrg = { ...this.newOrg, [field]: event.detail.value };
+    }
+    handleRelFieldChange(event) {
+        const field = event.currentTarget.dataset.field;
+        this.newRel = { ...this.newRel, [field]: event.detail.value };
     }
     handleCreateFieldChange(event) {
         const field = event.currentTarget.dataset.field;
@@ -262,8 +322,8 @@ export default class TempleManagement extends NavigationMixin(LightningElement) 
     }
 
     async handleCreateTemple() {
-        if (!this.newTemple.name || !this.newTemple.templeCode || !this.newTemple.parentPeethamId) {
-            this.showToast('Validation', 'Name, Code, and Parent Organization are required.', 'warning');
+        if (!this.newTemple.name || !this.newTemple.templeCode || (!this.newTemple.parentPeethamId && this.newTemple.relationshipType !== 'Independent')) {
+            this.showToast('Validation', 'Name, Code, and Managing Organization (unless Independent) are required.', 'warning');
             return;
         }
         this.isSaving = true;
@@ -271,10 +331,10 @@ export default class TempleManagement extends NavigationMixin(LightningElement) 
             await createTempleWithClassification({
                 name: this.newTemple.name,
                 templeCode: this.newTemple.templeCode,
-                parentPeethamId: this.newTemple.parentPeethamId,
+                parentPeethamId: this.newTemple.relationshipType === 'Independent' ? null : this.newTemple.parentPeethamId,
                 presidingDeity: this.newTemple.presidingDeity,
                 operationalStatus: this.newTemple.operationalStatus,
-                organizationType: 'Temple',
+                organizationType: this.newTemple.institutionType || 'Temple',
                 relationshipType: this.newTemple.relationshipType,
                 verificationStatus: this.newTemple.verificationStatus,
                 city: this.newTemple.city,
@@ -286,7 +346,25 @@ export default class TempleManagement extends NavigationMixin(LightningElement) 
             });
             this.showToast('Success', `${this.newTemple.name} has been registered.`, 'success');
             this.showCreateModal = false;
-            await refreshApex(this.wiredTemplesResult);
+            await Promise.all([refreshApex(this.wiredTemplesResult), refreshApex(this.wiredRelsResult)]);
+        } catch (err) {
+            this.showToast('Error', this.extractError(err), 'error');
+        } finally {
+            this.isSaving = false;
+        }
+    }
+
+    async handleCreateRel() {
+        if (!this.newRel.organizationId || !this.newRel.institutionId) {
+            this.showToast('Validation', 'Managing Organization and Institution are required.', 'warning');
+            return;
+        }
+        this.isSaving = true;
+        try {
+            await linkOrganizationRelationship(this.newRel);
+            this.showToast('Linked', 'Organization relationship saved.', 'success');
+            this.showRelModal = false;
+            await Promise.all([refreshApex(this.wiredTemplesResult), refreshApex(this.wiredRelsResult)]);
         } catch (err) {
             this.showToast('Error', this.extractError(err), 'error');
         } finally {

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/soap/04/metadata">
+    <fullName>Relationship_Type__c</fullName>
+    <label>Relationship Type</label>
+    <required>true</required>
+    <trackHistory>true</trackHistory>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>Managed</fullName><default>false</default><label>Managed</label></value>
+            <value><fullName>Affiliated</fullName><default>true</default><label>Affiliated</label></value>
+            <value><fullName>Supported</fullName><default>false</default><label>Supported</label></value>
+            <value><fullName>Branch / Centre</fullName><default>false</default><label>Branch / Centre</label></value>
+            <value><fullName>Historically Associated</fullName><default>false</default><label>Historically Associated</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

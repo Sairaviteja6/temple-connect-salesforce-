@@ -69,6 +69,31 @@ private class TempleServiceTest {
                 peethamAdmin.Id
             );
 
+            Account independentTemple = TempleService.createTempleWithClassification(
+                'Independent Shrine',
+                'IND-01',
+                null,
+                'Lord Shiva',
+                'Active',
+                'Temple',
+                'Independent',
+                'Unverified',
+                'Pune',
+                'Maharashtra',
+                null,
+                null,
+                null,
+                peethamAdmin.Id
+            );
+            Organization_Temple_Relationship__c secRel = TempleService.linkOrganizationRelationship(
+                customOrg.Id,
+                templeA.Id,
+                'Affiliated',
+                'Verified',
+                'https://www.kamakoti.org/'
+            );
+            List<Organization_Temple_Relationship__c> relList = TempleService.getOrganizationRelationships(null, templeA.Id);
+
             TempleService.PeethamDashboardData pDash = TempleService.getPeethamDashboardMetrics();
             TempleService.PeethamDashboardData orgDash = TempleService.getOrganizationDashboardMetrics(peetham.Id);
             TempleService.TempleDashboardData tDash = TempleService.getTempleDashboardMetrics(templeA.Id);
@@ -77,11 +102,17 @@ private class TempleServiceTest {
 
             System.assertEquals('Peetham', customOrg.Organization_Type__c);
             System.assertEquals(1, orgDash.totalTemples);
+            System.assertEquals(1, orgDash.unverifiedInstitutionsCount);
+            System.assertNotEquals(null, independentTemple.Id);
+            System.assertNotEquals(null, secRel.Id);
+            System.assertEquals(2, relList.size());
 
             System.assertEquals('TPL-A', templeA.Temple_Code__c);
             System.assertEquals('Under Maintenance', updated.Operational_Status__c);
-            System.assertEquals(1, pDash.totalTemples);
-            System.assertEquals(0, pDash.activeTemples);
+            System.assertEquals(2, pDash.totalTemples);
+            System.assertEquals(1, pDash.activeTemples);
+            System.assertEquals(1, pDash.affiliatedTemplesCount);
+            System.assertEquals(2, pDash.unverifiedInstitutionsCount);
             System.assertEquals('Sri Ganesha Temple', tDash.temple.name);
             System.assert(!users.isEmpty(), 'Should return active internal users.');
         }

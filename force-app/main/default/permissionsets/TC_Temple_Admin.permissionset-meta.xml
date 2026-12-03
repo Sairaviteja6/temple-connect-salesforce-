@@ -20,6 +20,9 @@
     <description>Temple Administrator access scoped via sharing to assigned Temple records only.</description>
     <fieldPermissions><editable>true</editable><field>Account.Daily_Darshan_Timings__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>false</editable><field>Account.District__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>false</editable><field>Account.Institution_Type__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>false</editable><field>Account.Last_Verified_Date__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>false</editable><field>Account.Organization_Code__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>false</editable><field>Account.Established_Date__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Account.Operational_Status__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>false</editable><field>Account.Organization_Type__c</field><readable>true</readable></fieldPermissions>
@@ -33,9 +36,14 @@
     <fieldPermissions><editable>false</editable><field>Account.Temple_Code__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>false</editable><field>Account.Verification_Date__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>false</editable><field>Account.Verification_Status__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Announcement__c.Email_Sent__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Announcement__c.Message_Body__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Announcement__c.Publish_Date__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Announcement__c.Publish_End__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Announcement__c.Publish_Start__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Announcement__c.Published_By__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Announcement__c.Send_Email_Notification__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Announcement__c.Target_Audience__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Announcement__c.Temple__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Contact.Communication_Consent__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Contact.Consent_Captured_Date__c</field><readable>true</readable></fieldPermissions>
@@ -55,6 +63,7 @@
     <fieldPermissions><editable>true</editable><field>Donation_Receipt__c.Issued_By__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Donation__c.Devotee__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Donation__c.Donation_Purpose__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>false</editable><field>Donation__c.High_Value_Audit_Task_Created__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Donation__c.Is_Anonymous__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Donation__c.Receipt_Generated__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Donation__c.Reference_Number__c</field><readable>true</readable></fieldPermissions>
@@ -64,13 +73,21 @@
     <fieldPermissions><editable>true</editable><field>Inventory_Item__c.Current_Stock__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>false</editable><field>Inventory_Item__c.Is_Low_Stock__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Inventory_Item__c.Item_Code__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Inventory_Item__c.Low_Stock_Alert_Open__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Inventory_Item__c.Minimum_Stock_Level__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Inventory_Item__c.Opening_Stock__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Seva_Booking__c.Assigned_Priest_Name__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Seva_Booking__c.Expires_At__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Seva_Booking__c.Sankalpam_Notes__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Seva_Booking__c.Seva_Slot__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Seva_Booking__c.Total_Amount__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>false</editable><field>Seva_Slot__c.Available_Quantity__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Seva_Slot__c.Booked_Quantity__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Seva_Slot__c.Slot_Label__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Seva__c.Description__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Seva__c.Is_Active__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Temple_Event__c.Attended_Count__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Temple_Event__c.Cancelled_Count__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Temple_Event__c.Description__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Temple_Event__c.Max_Capacity__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Temple_Event__c.Registered_Count__c</field><readable>true</readable></fieldPermissions>
@@ -78,6 +95,12 @@
     <fieldPermissions><editable>true</editable><field>Temple_Membership__c.Joined_Date__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Temple_Membership__c.Last_Visit_Date__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>false</editable><field>Temple_Membership__c.Membership_Key__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Volunteer_Assignment__c.Attendance_Status__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Volunteer_Assignment__c.Completion_Notes__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Volunteer_Assignment__c.Completion_Status__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Volunteer_Assignment__c.Shift_End__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Volunteer_Assignment__c.Shift_Start__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Volunteer_Assignment__c.Task_Description__c</field><readable>true</readable></fieldPermissions>
     <hasActivationRequired>false</hasActivationRequired>
     <label>TC Temple Admin</label>
     <objectPermissions><allowCreate>false</allowCreate><allowDelete>false</allowDelete><allowEdit>true</allowEdit><allowRead>true</allowRead><modifyAllRecords>false</modifyAllRecords><object>Account</object><viewAllRecords>false</viewAllRecords></objectPermissions>
@@ -89,7 +112,10 @@
     <objectPermissions><allowCreate>true</allowCreate><allowDelete>false</allowDelete><allowEdit>true</allowEdit><allowRead>true</allowRead><modifyAllRecords>false</modifyAllRecords><object>Event_Registration__c</object><viewAllRecords>false</viewAllRecords></objectPermissions>
     <objectPermissions><allowCreate>true</allowCreate><allowDelete>false</allowDelete><allowEdit>true</allowEdit><allowRead>true</allowRead><modifyAllRecords>false</modifyAllRecords><object>Expense__c</object><viewAllRecords>false</viewAllRecords></objectPermissions>
     <objectPermissions><allowCreate>true</allowCreate><allowDelete>false</allowDelete><allowEdit>true</allowEdit><allowRead>true</allowRead><modifyAllRecords>false</modifyAllRecords><object>Inventory_Item__c</object><viewAllRecords>false</viewAllRecords></objectPermissions>
+    <objectPermissions><allowCreate>false</allowCreate><allowDelete>false</allowDelete><allowEdit>false</allowEdit><allowRead>true</allowRead><modifyAllRecords>false</modifyAllRecords><object>Organization_Temple_Relationship__c</object><viewAllRecords>false</viewAllRecords></objectPermissions>
+    <objectPermissions><allowCreate>true</allowCreate><allowDelete>false</allowDelete><allowEdit>true</allowEdit><allowRead>true</allowRead><modifyAllRecords>false</modifyAllRecords><object>Payment_Transaction__c</object><viewAllRecords>false</viewAllRecords></objectPermissions>
     <objectPermissions><allowCreate>true</allowCreate><allowDelete>false</allowDelete><allowEdit>true</allowEdit><allowRead>true</allowRead><modifyAllRecords>false</modifyAllRecords><object>Seva_Booking__c</object><viewAllRecords>false</viewAllRecords></objectPermissions>
+    <objectPermissions><allowCreate>true</allowCreate><allowDelete>false</allowDelete><allowEdit>true</allowEdit><allowRead>true</allowRead><modifyAllRecords>false</modifyAllRecords><object>Seva_Slot__c</object><viewAllRecords>false</viewAllRecords></objectPermissions>
     <objectPermissions><allowCreate>true</allowCreate><allowDelete>false</allowDelete><allowEdit>true</allowEdit><allowRead>true</allowRead><modifyAllRecords>false</modifyAllRecords><object>Seva__c</object><viewAllRecords>false</viewAllRecords></objectPermissions>
     <objectPermissions><allowCreate>true</allowCreate><allowDelete>false</allowDelete><allowEdit>false</allowEdit><allowRead>true</allowRead><modifyAllRecords>false</modifyAllRecords><object>Stock_Transaction__c</object><viewAllRecords>false</viewAllRecords></objectPermissions>
     <objectPermissions><allowCreate>true</allowCreate><allowDelete>false</allowDelete><allowEdit>true</allowEdit><allowRead>true</allowRead><modifyAllRecords>false</modifyAllRecords><object>Temple_Event__c</object><viewAllRecords>false</viewAllRecords></objectPermissions>

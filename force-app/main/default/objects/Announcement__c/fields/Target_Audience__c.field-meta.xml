@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/soap/04/metadata">
+    <fullName>Target_Audience__c</fullName>
+    <label>Target Audience</label>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>Organization-Wide</fullName><default>false</default><label>Organization-Wide</label></value>
+            <value><fullName>Temple-Specific</fullName><default>false</default><label>Temple-Specific</label></value>
+            <value><fullName>Devotees</fullName><default>true</default><label>Devotees</label></value>
+            <value><fullName>Volunteers</fullName><default>false</default><label>Volunteers</label></value>
+            <value><fullName>Staff</fullName><default>false</default><label>Staff</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>
