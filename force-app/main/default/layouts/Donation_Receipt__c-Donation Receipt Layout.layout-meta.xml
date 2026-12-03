@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Layout xmlns="http://soap.sforce.com/soap/04/metadata">
+    <layoutSections>
+        <customLabel>false</customLabel>
+        <detailHeading>false</detailHeading>
+        <editHeading>true</editHeading>
+        <label>Information</label>
+        <layoutColumns>
+            <layoutItems><behavior>Readonly</behavior><field>Name</field></layoutItems>
+            <layoutItems><behavior>Required</behavior><field>Receipt_Number__c</field></layoutItems>
+            <layoutItems><behavior>Required</behavior><field>Donation__c</field></layoutItems>
+            <layoutItems><behavior>Required</behavior><field>Temple__c</field></layoutItems>
+            <layoutItems><behavior>Edit</behavior><field>Devotee__c</field></layoutItems>
+        </layoutColumns>
+        <layoutColumns>
+            <layoutItems><behavior>Required</behavior><field>Amount__c</field></layoutItems>
+            <layoutItems><behavior>Required</behavior><field>Receipt_Date__c</field></layoutItems>
+            <layoutItems><behavior>Required</behavior><field>Status__c</field></layoutItems>
+            <layoutItems><behavior>Edit</behavior><field>Issued_By__c</field></layoutItems>
+            <layoutItems><behavior>Edit</behavior><field>Void_Reason__c</field></layoutItems>
+        </layoutColumns>
+        <style>TwoColumnsTopToBottom</style>
+    </layoutSections>
+    <showEmailCheckbox>false</showEmailCheckbox>
+    <showRunAssignmentRulesCheckbox>false</showRunAssignmentRulesCheckbox>
+    <showSubmitAndAttachButton>false</showSubmitAndAttachButton>
+</Layout>

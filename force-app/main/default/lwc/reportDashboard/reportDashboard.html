@@ -1,0 +1,117 @@
+<template>
+    <div class="slds-var-p-around_small">
+        <lightning-card title="Consolidated Analytics, Statements &amp; Announcements" icon-name="standard:report">
+            <div slot="actions">
+                <lightning-button label="Export Statement CSV" icon-name="utility:download" onclick={handleExportStatement} class="slds-var-m-right_x-small"></lightning-button>
+                <lightning-button label="New Announcement" onclick={openAnnModal} class="slds-var-m-right_x-small"></lightning-button>
+                <lightning-button label="Refresh" icon-name="utility:refresh" onclick={loadData}></lightning-button>
+            </div>
+
+            <div class="slds-var-p-horizontal_medium slds-var-p-bottom_medium">
+                <lightning-layout vertical-align="end" pull-to-boundary="small" class="slds-var-m-bottom_medium">
+                    <lightning-layout-item size="12" medium-device-size="6" padding="horizontal-small">
+                        <lightning-combobox
+                            label="Filter Analytics &amp; Statements by Parent Organization"
+                            value={selectedOrgId}
+                            options={organizationOptions}
+                            onchange={handleOrgChange}
+                        ></lightning-combobox>
+                    </lightning-layout-item>
+                </lightning-layout>
+
+                <template if:true={analytics}>
+                    <lightning-layout multiple-rows="true" pull-to-boundary="small" class="slds-var-m-bottom_medium">
+                        <lightning-layout-item size="12" small-device-size="6" large-device-size="3" padding="around-small">
+                            <div class="slds-box slds-theme_shade">
+                                <p class="slds-text-title_caps slds-text-color_weak">Total Donations</p>
+                                <p class="slds-text-heading_medium slds-var-m-top_xx-small">
+                                    <lightning-formatted-number value={analytics.totalDonations} format-style="currency" currency-code="INR"></lightning-formatted-number>
+                                </p>
+                            </div>
+                        </lightning-layout-item>
+                        <lightning-layout-item size="12" small-device-size="6" large-device-size="3" padding="around-small">
+                            <div class="slds-box slds-theme_shade">
+                                <p class="slds-text-title_caps slds-text-color_weak">Approved Expenses</p>
+                                <p class="slds-text-heading_medium slds-var-m-top_xx-small">
+                                    <lightning-formatted-number value={analytics.totalExpenses} format-style="currency" currency-code="INR"></lightning-formatted-number>
+                                </p>
+                            </div>
+                        </lightning-layout-item>
+                        <lightning-layout-item size="12" small-device-size="6" large-device-size="3" padding="around-small">
+                            <div class="slds-box slds-theme_shade">
+                                <p class="slds-text-title_caps slds-text-color_weak">Net Balance</p>
+                                <p class="slds-text-heading_medium slds-var-m-top_xx-small">
+                                    <lightning-formatted-number value={analytics.netBalance} format-style="currency" currency-code="INR"></lightning-formatted-number>
+                                </p>
+                            </div>
+                        </lightning-layout-item>
+                        <lightning-layout-item size="12" small-device-size="6" large-device-size="3" padding="around-small">
+                            <div class="slds-box slds-theme_shade">
+                                <p class="slds-text-title_caps slds-text-color_weak">Operations Snapshot</p>
+                                <p class="slds-text-body_small slds-var-m-top_xx-small">
+                                    Sevas: <strong>{analytics.totalSevaBookings}</strong> &middot;
+                                    Events: <strong>{analytics.totalEventRegistrations}</strong> &middot;
+                                    Low Stock: <strong>{analytics.totalLowStockItems}</strong>
+                                </p>
+                            </div>
+                        </lightning-layout-item>
+                    </lightning-layout>
+                </template>
+
+                <lightning-tabset>
+                    <lightning-tab label="Temple-Wise Comparison">
+                        <template if:true={hasBreakdown}>
+                            <lightning-datatable key-field="templeId" data={analytics.templeBreakdown} columns={breakdownColumns} column-widths-mode="auto" hide-checkbox-column="true"></lightning-datatable>
+                        </template>
+                    </lightning-tab>
+                    <lightning-tab label="Income &amp; Expenditure Statement">
+                        <template if:true={statement}>
+                            <lightning-layout multiple-rows="true" pull-to-boundary="small">
+                                <lightning-layout-item size="12" large-device-size="6" padding="around-small">
+                                    <h3 class="slds-text-heading_small slds-var-m-bottom_x-small">Income by Purpose</h3>
+                                    <lightning-datatable key-field="label" data={statement.incomeByPurpose} columns={stmtColumns} column-widths-mode="auto" hide-checkbox-column="true"></lightning-datatable>
+                                </lightning-layout-item>
+                                <lightning-layout-item size="12" large-device-size="6" padding="around-small">
+                                    <h3 class="slds-text-heading_small slds-var-m-bottom_x-small">Expenditure by Category</h3>
+                                    <lightning-datatable key-field="label" data={statement.expenseByCategory} columns={stmtColumns} column-widths-mode="auto" hide-checkbox-column="true"></lightning-datatable>
+                                </lightning-layout-item>
+                            </lightning-layout>
+                        </template>
+                    </lightning-tab>
+                    <lightning-tab label="Announcements &amp; Notices">
+                        <template if:true={hasAnnouncements}>
+                            <lightning-datatable key-field="Id" data={announcementRows} columns={announcementColumns} column-widths-mode="auto" hide-checkbox-column="true"></lightning-datatable>
+                        </template>
+                        <template if:false={hasAnnouncements}>
+                            <p class="slds-text-color_weak slds-var-p-vertical_medium">No announcements published yet.</p>
+                        </template>
+                    </lightning-tab>
+                </lightning-tabset>
+            </div>
+        </lightning-card>
+
+        <template if:true={showAnnModal}>
+            <section role="dialog" tabindex="-1" aria-modal="true" class="slds-modal slds-fade-in-open">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header"><h2 class="slds-modal__title">Publish Announcement</h2></header>
+                    <div class="slds-modal__content slds-var-p-around_medium">
+                        <lightning-input label="Title" required value={annForm.title} data-field="title" onchange={handleAnnFormChange} class="slds-var-m-bottom_small"></lightning-input>
+                        <lightning-combobox label="Scope" required value={annForm.scope} options={scopeOptions} data-field="scope" onchange={handleAnnFormChange} class="slds-var-m-bottom_small"></lightning-combobox>
+                        <template if:true={isTempleScope}>
+                            <lightning-combobox label="Temple" value={annForm.templeId} options={templeOptions} data-field="templeId" onchange={handleAnnFormChange} class="slds-var-m-bottom_small"></lightning-combobox>
+                        </template>
+                        <lightning-combobox label="Category" required value={annForm.category} options={categoryOptions} data-field="category" onchange={handleAnnFormChange} class="slds-var-m-bottom_small"></lightning-combobox>
+                        <lightning-textarea label="Message Body" required value={annForm.messageBody} data-field="messageBody" onchange={handleAnnFormChange} class="slds-var-m-bottom_small"></lightning-textarea>
+                        <lightning-input type="checkbox" label="Publish Immediately" checked={annForm.publishNow} data-field="publishNow" onchange={handleAnnCheckbox} class="slds-var-m-bottom_x-small"></lightning-input>
+                        <lightning-input type="checkbox" label="Send Email to Opted-In Devotees" checked={annForm.sendEmailNotification} data-field="sendEmailNotification" onchange={handleAnnCheckbox}></lightning-input>
+                    </div>
+                    <footer class="slds-modal__footer">
+                        <lightning-button label="Cancel" onclick={closeModal} class="slds-var-m-right_small"></lightning-button>
+                        <lightning-button label="Save Announcement" variant="brand" onclick={handleSaveAnn} disabled={isSaving}></lightning-button>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+    </div>
+</template>

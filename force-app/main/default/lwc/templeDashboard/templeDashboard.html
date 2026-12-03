@@ -1,0 +1,151 @@
+<template>
+    <div class="slds-var-p-around_small">
+        <!-- Standard Page Header -->
+        <div class="slds-page-header slds-var-m-bottom_medium">
+            <div class="slds-page-header__row">
+                <div class="slds-page-header__col-title">
+                    <div class="slds-media">
+                        <div class="slds-media__figure">
+                            <lightning-icon icon-name="standard:account" size="medium"></lightning-icon>
+                        </div>
+                        <div class="slds-media__body">
+                            <div class="slds-page-header__name">
+                                <div class="slds-page-header__name-title">
+                                    <h1>
+                                        <span class="slds-page-header__title slds-truncate">
+                                            {templeHeaderTitle}
+                                        </span>
+                                    </h1>
+                                </div>
+                            </div>
+                            <p class="slds-page-header__name-meta">{templeMetaSubtitle}</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="slds-page-header__col-actions">
+                    <lightning-button-group>
+                        <lightning-button label="Log Darshan Count" onclick={openDarshanModal} disabled={noTempleSelected}></lightning-button>
+                        <lightning-button label="Open Record" onclick={handleOpenRecord} disabled={noTempleSelected}></lightning-button>
+                        <lightning-button-icon icon-name="utility:refresh" alternative-text="Refresh" onclick={handleRefresh} disabled={noTempleSelected}></lightning-button-icon>
+                    </lightning-button-group>
+                </div>
+            </div>
+        </div>
+
+        <lightning-card>
+            <div class="slds-var-p-horizontal_medium slds-var-p-bottom_medium">
+                <lightning-layout vertical-align="end" pull-to-boundary="small" class="slds-var-m-bottom_medium">
+                    <lightning-layout-item size="12" medium-device-size="6" padding="horizontal-small">
+                        <lightning-combobox
+                            name="templeSelector"
+                            label="Switch Temple Workspace"
+                            value={selectedTempleId}
+                            options={templeOptions}
+                            placeholder="Choose a Temple"
+                            onchange={handleTempleChange}
+                        ></lightning-combobox>
+                    </lightning-layout-item>
+                </lightning-layout>
+
+                <template if:true={isLoading}>
+                    <div class="slds-is-relative slds-var-p-around_large">
+                        <lightning-spinner alternative-text="Loading Temple Workspace" size="medium"></lightning-spinner>
+                    </div>
+                </template>
+
+                <template if:true={errorMessage}>
+                    <div class="slds-notify slds-notify_alert slds-alert_error slds-var-m-bottom_small" role="alert">
+                        <span>{errorMessage}</span>
+                    </div>
+                </template>
+
+                <template if:true={templeData}>
+                    <lightning-layout multiple-rows="true" pull-to-boundary="small" class="slds-var-m-bottom_medium">
+                        <lightning-layout-item size="12" small-device-size="6" large-device-size="3" padding="around-small">
+                            <div class="slds-box slds-theme_shade">
+                                <p class="slds-text-title_caps slds-text-color_weak">Temple Collections</p>
+                                <p class="slds-text-heading_medium slds-var-m-top_xx-small">
+                                    <lightning-formatted-number value={finSummary.totalDonations} format-style="currency" currency-code="INR"></lightning-formatted-number>
+                                </p>
+                            </div>
+                        </lightning-layout-item>
+                        <lightning-layout-item size="12" small-device-size="6" large-device-size="3" padding="around-small">
+                            <div class="slds-box slds-theme_shade">
+                                <p class="slds-text-title_caps slds-text-color_weak">Net Balance</p>
+                                <p class="slds-text-heading_medium slds-var-m-top_xx-small">
+                                    <lightning-formatted-number value={finSummary.netBalance} format-style="currency" currency-code="INR"></lightning-formatted-number>
+                                </p>
+                            </div>
+                        </lightning-layout-item>
+                        <lightning-layout-item size="12" small-device-size="6" large-device-size="3" padding="around-small">
+                            <div class="slds-box slds-theme_shade">
+                                <p class="slds-text-title_caps slds-text-color_weak">Active Members</p>
+                                <p class="slds-text-heading_medium slds-var-m-top_xx-small">{templeData.activeMembers}</p>
+                                <p class="slds-text-body_small slds-text-color_weak">+{templeData.recentRegistrationsCount} in last 30d</p>
+                            </div>
+                        </lightning-layout-item>
+                        <lightning-layout-item size="12" small-device-size="6" large-device-size="3" padding="around-small">
+                            <div class="slds-box slds-theme_shade">
+                                <p class="slds-text-title_caps slds-text-color_weak">Anonymous Darshan Footfall</p>
+                                <p class="slds-text-heading_medium slds-var-m-top_xx-small">{totalDarshanVisitors}</p>
+                                <p class="slds-text-body_small slds-text-color_weak">Aggregate visitor count</p>
+                            </div>
+                        </lightning-layout-item>
+                    </lightning-layout>
+
+                    <lightning-tabset>
+                        <lightning-tab label="Recent Devotees">
+                            <template if:true={hasRecentDevotees}>
+                                <lightning-datatable
+                                    key-field="Id"
+                                    data={recentDevoteeRows}
+                                    columns={devoteeColumns}
+                                    column-widths-mode="auto"
+                                    hide-checkbox-column="true"
+                                    onrowaction={handleDevoteeAction}
+                                ></lightning-datatable>
+                            </template>
+                            <template if:false={hasRecentDevotees}>
+                                <p class="slds-text-color_weak slds-var-p-vertical_medium">No devotees linked to this temple yet.</p>
+                            </template>
+                        </lightning-tab>
+                        <lightning-tab label="Anonymous Darshan Stats">
+                            <template if:true={hasDarshanStats}>
+                                <lightning-datatable
+                                    key-field="Id"
+                                    data={darshanStats}
+                                    columns={darshanColumns}
+                                    column-widths-mode="auto"
+                                    hide-checkbox-column="true"
+                                ></lightning-datatable>
+                            </template>
+                            <template if:false={hasDarshanStats}>
+                                <p class="slds-text-color_weak slds-var-p-vertical_medium">No aggregate darshan stats logged yet.</p>
+                            </template>
+                        </lightning-tab>
+                    </lightning-tabset>
+                </template>
+            </div>
+        </lightning-card>
+
+        <!-- Log Anonymous Darshan Stat Modal -->
+        <template if:true={showDarshanModal}>
+            <section role="dialog" tabindex="-1" aria-modal="true" class="slds-modal slds-fade-in-open">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header"><h2 class="slds-modal__title">Log Anonymous Darshan Visitor Count</h2></header>
+                    <div class="slds-modal__content slds-var-p-around_medium">
+                        <lightning-input type="date" label="Date" required value={darshanForm.statDate} data-field="statDate" onchange={handleDarshanFormChange} class="slds-var-m-bottom_small"></lightning-input>
+                        <lightning-combobox label="Slot" value={darshanForm.darshanSlot} options={slotOptions} data-field="darshanSlot" onchange={handleDarshanFormChange} class="slds-var-m-bottom_small"></lightning-combobox>
+                        <lightning-input type="number" min="0" label="Approximate Visitor Count" required value={darshanForm.visitorCount} data-field="visitorCount" onchange={handleDarshanFormChange} class="slds-var-m-bottom_small"></lightning-input>
+                        <lightning-input label="Notes (Festival / Special Day)" value={darshanForm.notes} data-field="notes" onchange={handleDarshanFormChange}></lightning-input>
+                    </div>
+                    <footer class="slds-modal__footer">
+                        <lightning-button label="Cancel" onclick={closeDarshanModal} class="slds-var-m-right_small"></lightning-button>
+                        <lightning-button label="Save Count" variant="brand" onclick={handleSaveDarshan} disabled={isSaving}></lightning-button>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+    </div>
+</template>

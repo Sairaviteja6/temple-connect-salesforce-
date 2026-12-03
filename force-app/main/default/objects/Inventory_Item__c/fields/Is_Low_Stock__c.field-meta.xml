@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/soap/04/metadata">
+    <fullName>Is_Low_Stock__c</fullName>
+    <formula>Current_Stock__c &lt;= Minimum_Stock_Level__c</formula>
+    <formulaTreatBlanksAs>BlankAsZero</formulaTreatBlanksAs>
+    <label>Low Stock Alert</label>
+    <trackHistory>false</trackHistory>
+    <type>Checkbox</type>
+</CustomField>

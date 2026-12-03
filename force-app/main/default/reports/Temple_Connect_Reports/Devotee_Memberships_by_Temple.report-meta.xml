@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Report xmlns="http://soap.sforce.com/soap/04/metadata">
+    <columns><field>CUST_NAME</field></columns>
+    <columns><field>Temple_Membership__c.Devotee__c</field></columns>
+    <columns><field>Temple_Membership__c.Membership_Status__c</field></columns>
+    <columns><field>Temple_Membership__c.Joined_Date__c</field></columns>
+    <format>Summary</format>
+    <groupingsDown><dateGranularity>Day</dateGranularity><field>Temple_Membership__c.Temple__c</field><sortOrder>Asc</sortOrder></groupingsDown>
+    <name>Devotee Memberships by Temple</name>
+    <reportType>CustomEntity$Temple_Membership__c</reportType>
+    <scope>organization</scope>
+    <showDetails>true</showDetails>
+    <timeFrameFilter>
+        <dateColumn>Temple_Membership__c.Joined_Date__c</dateColumn>
+        <interval>INTERVAL_CUSTOM</interval>
+    </timeFrameFilter>
+</Report>

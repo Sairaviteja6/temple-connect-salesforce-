@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/soap/04/metadata">
+    <fullName>Unit_Of_Measure__c</fullName>
+    <label>Unit Of Measure</label>
+    <required>true</required>
+    <trackHistory>false</trackHistory>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>Kg</fullName><default>true</default><label>Kg</label></value>
+            <value><fullName>Gram</fullName><default>false</default><label>Gram</label></value>
+            <value><fullName>Litre</fullName><default>false</default><label>Litre</label></value>
+            <value><fullName>Piece</fullName><default>false</default><label>Piece</label></value>
+            <value><fullName>Packet</fullName><default>false</default><label>Packet</label></value>
+            <value><fullName>Box</fullName><default>false</default><label>Box</label></value>
+            <value><fullName>Bundle</fullName><default>false</default><label>Bundle</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

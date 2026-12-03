@@ -1,0 +1,158 @@
+<template>
+    <div class="slds-var-p-around_small">
+        <!-- Standard Salesforce Page Header -->
+        <div class="slds-page-header slds-var-m-bottom_medium">
+            <div class="slds-page-header__row">
+                <div class="slds-page-header__col-title">
+                    <div class="slds-media">
+                        <div class="slds-media__figure">
+                            <lightning-icon icon-name="standard:hierarchy" size="medium"></lightning-icon>
+                        </div>
+                        <div class="slds-media__body">
+                            <div class="slds-page-header__name">
+                                <div class="slds-page-header__name-title">
+                                    <h1>
+                                        <span class="slds-page-header__title slds-truncate" title={selectedOrgTitle}>
+                                            {selectedOrgTitle}
+                                        </span>
+                                    </h1>
+                                </div>
+                            </div>
+                            <p class="slds-page-header__name-meta">{selectedOrgSubtitle}</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="slds-page-header__col-actions">
+                    <div class="slds-page-header__controls">
+                        <div class="slds-page-header__control">
+                            <lightning-button-group>
+                                <lightning-button label="Organizations &amp; Temples" onclick={goToTemples}></lightning-button>
+                                <lightning-button label="Register Devotee" onclick={goToDevotees}></lightning-button>
+                                <lightning-button label="Record Donation" variant="brand" onclick={goToDonations}></lightning-button>
+                                <lightning-button-icon icon-name="utility:refresh" alternative-text="Refresh" onclick={handleRefresh}></lightning-button-icon>
+                            </lightning-button-group>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Organization Context Filter Bar -->
+        <lightning-card class="slds-var-m-bottom_medium">
+            <div class="slds-var-p-horizontal_medium slds-var-p-vertical_small">
+                <lightning-layout vertical-align="end" pull-to-boundary="small">
+                    <lightning-layout-item size="12" medium-device-size="6" padding="horizontal-small">
+                        <lightning-combobox
+                            label="Filter by Parent Organization (Peetham / Matha / Endowment Board / Trust)"
+                            value={selectedOrgId}
+                            options={organizationOptions}
+                            onchange={handleOrgChange}
+                        ></lightning-combobox>
+                    </lightning-layout-item>
+                    <template if:true={selectedOrg}>
+                        <lightning-layout-item size="12" medium-device-size="6" padding="horizontal-small">
+                            <div class="slds-box slds-box_x-small slds-theme_shade">
+                                <p class="slds-text-body_small">
+                                    <strong>Type:</strong> {selectedOrg.Organization_Type__c} &bull;
+                                    <strong>Scale:</strong> {selectedOrg.Published_Scale_Note__c}
+                                </p>
+                            </div>
+                        </lightning-layout-item>
+                    </template>
+                </lightning-layout>
+            </div>
+        </lightning-card>
+
+        <template if:true={isLoading}>
+            <div class="slds-is-relative slds-var-p-around_large">
+                <lightning-spinner alternative-text="Loading Executive Console" size="medium"></lightning-spinner>
+            </div>
+        </template>
+
+        <template if:true={errorMessage}>
+            <div class="slds-notify slds-notify_alert slds-alert_error slds-var-m-bottom_small" role="alert">
+                <span>{errorMessage}</span>
+            </div>
+        </template>
+
+        <template if:true={hasData}>
+            <!-- Executive KPI Strip -->
+            <lightning-layout multiple-rows="true" pull-to-boundary="small" class="slds-var-m-bottom_medium">
+                <lightning-layout-item size="12" small-device-size="6" large-device-size="3" padding="around-small">
+                    <div class="slds-box slds-theme_default">
+                        <p class="slds-text-title_caps slds-text-color_weak">Total Collections</p>
+                        <p class="slds-text-heading_large slds-var-m-top_xx-small">
+                            <lightning-formatted-number value={analytics.totalDonations} format-style="currency" currency-code="INR"></lightning-formatted-number>
+                        </p>
+                        <p class="slds-text-body_small slds-text-color_weak slds-var-m-top_xx-small">
+                            {dashboard.totalTemples} tracked temples/branches
+                        </p>
+                    </div>
+                </lightning-layout-item>
+                <lightning-layout-item size="12" small-device-size="6" large-device-size="3" padding="around-small">
+                    <div class="slds-box slds-theme_default">
+                        <p class="slds-text-title_caps slds-text-color_weak">Approved Expenses</p>
+                        <p class="slds-text-heading_large slds-var-m-top_xx-small">
+                            <lightning-formatted-number value={analytics.totalExpenses} format-style="currency" currency-code="INR"></lightning-formatted-number>
+                        </p>
+                        <p class="slds-text-body_small slds-text-color_weak slds-var-m-top_xx-small">
+                            Net Balance:
+                            <lightning-formatted-number value={analytics.netBalance} format-style="currency" currency-code="INR"></lightning-formatted-number>
+                        </p>
+                    </div>
+                </lightning-layout-item>
+                <lightning-layout-item size="12" small-device-size="6" large-device-size="3" padding="around-small">
+                    <div class="slds-box slds-theme_default">
+                        <p class="slds-text-title_caps slds-text-color_weak">Centralized Devotees</p>
+                        <p class="slds-text-heading_large slds-var-m-top_xx-small">{analytics.totalUniqueDevotees}</p>
+                        <p class="slds-text-body_small slds-text-color_weak slds-var-m-top_xx-small">
+                            {dashboard.totalActiveMemberships} memberships in view
+                        </p>
+                    </div>
+                </lightning-layout-item>
+                <lightning-layout-item size="12" small-device-size="6" large-device-size="3" padding="around-small">
+                    <div class="slds-box slds-theme_default">
+                        <p class="slds-text-title_caps slds-text-color_weak">Registered Organizations</p>
+                        <p class="slds-text-heading_large slds-var-m-top_xx-small">{orgCount}</p>
+                        <p class="slds-text-body_small slds-text-color_weak slds-var-m-top_xx-small">
+                            {analytics.totalSevaBookings} Sevas &bull; {analytics.totalLowStockItems} Low Stock
+                        </p>
+                    </div>
+                </lightning-layout-item>
+            </lightning-layout>
+
+            <!-- Multi-Organization Tabs -->
+            <lightning-card>
+                <div class="slds-var-p-horizontal_medium slds-var-p-bottom_medium">
+                    <lightning-tabset>
+                        <lightning-tab label="Temples &amp; Branches Performance">
+                            <template if:true={hasTemples}>
+                                <lightning-datatable
+                                    key-field="templeId"
+                                    data={templeMatrixRows}
+                                    columns={columns}
+                                    column-widths-mode="auto"
+                                    hide-checkbox-column="true"
+                                    onrowaction={handleRowAction}
+                                ></lightning-datatable>
+                            </template>
+                            <template if:false={hasTemples}>
+                                <p class="slds-text-color_weak slds-var-p-vertical_medium">No temples or branches registered under this organization yet.</p>
+                            </template>
+                        </lightning-tab>
+                        <lightning-tab label="Parent Organizations Directory">
+                            <lightning-datatable
+                                key-field="Id"
+                                data={organizationRows}
+                                columns={orgColumns}
+                                column-widths-mode="auto"
+                                hide-checkbox-column="true"
+                                onrowaction={handleOrgRowAction}
+                            ></lightning-datatable>
+                        </lightning-tab>
+                    </lightning-tabset>
+                </div>
+            </lightning-card>
+        </template>
+    </div>
+</template>

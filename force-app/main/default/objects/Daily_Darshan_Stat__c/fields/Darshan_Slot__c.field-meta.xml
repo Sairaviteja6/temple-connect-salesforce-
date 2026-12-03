@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/soap/04/metadata">
+    <fullName>Darshan_Slot__c</fullName>
+    <label>Darshan Slot</label>
+    <required>false</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>Full Day</fullName><default>true</default><label>Full Day</label></value>
+            <value><fullName>Morning</fullName><default>false</default><label>Morning</label></value>
+            <value><fullName>Evening</fullName><default>false</default><label>Evening</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

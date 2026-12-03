@@ -1,0 +1,91 @@
+<template>
+    <div class="slds-var-p-around_small">
+        <lightning-card title="Inventory &amp; Stock Management" icon-name="standard:product">
+            <div slot="actions">
+                <template if:true={canManageInventory}>
+                    <lightning-button label="New Item" onclick={openItemModal} class="slds-var-m-right_x-small"></lightning-button>
+                    <lightning-button label="Record Stock Movement" variant="brand" icon-name="utility:add" onclick={openTxModal}></lightning-button>
+                </template>
+            </div>
+
+            <div class="slds-var-p-horizontal_medium slds-var-p-bottom_medium">
+                <lightning-layout vertical-align="end" pull-to-boundary="small" class="slds-var-m-bottom_medium">
+                    <lightning-layout-item size="12" medium-device-size="5" padding="horizontal-small">
+                        <lightning-combobox label="Temple" value={templeFilter} options={templeFilterOptions} onchange={handleTempleFilterChange}></lightning-combobox>
+                    </lightning-layout-item>
+                    <lightning-layout-item size="12" medium-device-size="4" padding="horizontal-small">
+                        <lightning-input type="checkbox" label="Show Low Stock Alerts Only" checked={lowStockOnly} onchange={handleLowStockToggle}></lightning-input>
+                    </lightning-layout-item>
+                    <lightning-layout-item size="12" medium-device-size="3" padding="horizontal-small">
+                        <lightning-button label="Refresh" icon-name="utility:refresh" onclick={loadData}></lightning-button>
+                    </lightning-layout-item>
+                </lightning-layout>
+
+                <lightning-tabset>
+                    <lightning-tab label="Inventory Catalogue">
+                        <template if:true={hasItems}>
+                            <lightning-datatable key-field="Id" data={itemRows} columns={itemColumns} hide-checkbox-column="true" onrowaction={handleItemRowAction}></lightning-datatable>
+                        </template>
+                        <template if:false={hasItems}>
+                            <p class="slds-text-color_weak slds-var-p-vertical_medium">No inventory items found.</p>
+                        </template>
+                    </lightning-tab>
+                    <lightning-tab label="Stock Transactions">
+                        <template if:true={hasTransactions}>
+                            <lightning-datatable key-field="Id" data={txRows} columns={txColumns} hide-checkbox-column="true"></lightning-datatable>
+                        </template>
+                        <template if:false={hasTransactions}>
+                            <p class="slds-text-color_weak slds-var-p-vertical_medium">No stock movements recorded yet.</p>
+                        </template>
+                    </lightning-tab>
+                </lightning-tabset>
+            </div>
+        </lightning-card>
+
+        <!-- New Inventory Item Modal -->
+        <template if:true={showItemModal}>
+            <section role="dialog" tabindex="-1" aria-modal="true" class="slds-modal slds-fade-in-open">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header"><h2 class="slds-modal__title">New Inventory Item</h2></header>
+                    <div class="slds-modal__content slds-var-p-around_medium">
+                        <lightning-combobox label="Temple" required value={itemForm.templeId} options={templeOptions} data-field="templeId" onchange={handleItemFormChange} class="slds-var-m-bottom_small"></lightning-combobox>
+                        <lightning-input label="Item Name" required value={itemForm.name} data-field="name" onchange={handleItemFormChange} class="slds-var-m-bottom_small"></lightning-input>
+                        <lightning-input label="Item Code" value={itemForm.itemCode} data-field="itemCode" onchange={handleItemFormChange} class="slds-var-m-bottom_small"></lightning-input>
+                        <lightning-combobox label="Category" required value={itemForm.category} options={categoryOptions} data-field="category" onchange={handleItemFormChange} class="slds-var-m-bottom_small"></lightning-combobox>
+                        <lightning-combobox label="Unit of Measure" required value={itemForm.unitOfMeasure} options={uomOptions} data-field="unitOfMeasure" onchange={handleItemFormChange} class="slds-var-m-bottom_small"></lightning-combobox>
+                        <lightning-input type="number" step="0.01" min="0" label="Opening Stock" value={itemForm.openingStock} data-field="openingStock" onchange={handleItemFormChange} class="slds-var-m-bottom_small"></lightning-input>
+                        <lightning-input type="number" step="0.01" min="0" label="Minimum Stock Alert Level" value={itemForm.minimumStockLevel} data-field="minimumStockLevel" onchange={handleItemFormChange}></lightning-input>
+                    </div>
+                    <footer class="slds-modal__footer">
+                        <lightning-button label="Cancel" onclick={closeModals} class="slds-var-m-right_small"></lightning-button>
+                        <lightning-button label="Save Item" variant="brand" onclick={handleSaveItem} disabled={isSaving}></lightning-button>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+
+        <!-- Record Stock Transaction Modal -->
+        <template if:true={showTxModal}>
+            <section role="dialog" tabindex="-1" aria-modal="true" class="slds-modal slds-fade-in-open">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header"><h2 class="slds-modal__title">Record Stock Movement</h2></header>
+                    <div class="slds-modal__content slds-var-p-around_medium">
+                        <lightning-combobox label="Inventory Item" required value={txForm.inventoryItemId} options={itemOptions} data-field="inventoryItemId" onchange={handleTxFormChange} class="slds-var-m-bottom_small"></lightning-combobox>
+                        <lightning-combobox label="Transaction Type" required value={txForm.transactionType} options={txTypeOptions} data-field="transactionType" onchange={handleTxFormChange} class="slds-var-m-bottom_small"></lightning-combobox>
+                        <lightning-input type="number" step="0.01" min="0.01" label="Quantity" required value={txForm.quantity} data-field="quantity" onchange={handleTxFormChange} class="slds-var-m-bottom_small"></lightning-input>
+                        <lightning-input type="number" step="0.01" min="0" label="Unit Cost (INR)" value={txForm.unitCost} data-field="unitCost" onchange={handleTxFormChange} class="slds-var-m-bottom_small"></lightning-input>
+                        <lightning-input label="Vendor Name" value={txForm.vendorName} data-field="vendorName" onchange={handleTxFormChange} class="slds-var-m-bottom_small"></lightning-input>
+                        <lightning-input type="checkbox" label="Also Create Inventory Purchase Expense" checked={txForm.createExpense} onchange={handleCreateExpenseToggle} class="slds-var-m-bottom_small"></lightning-input>
+                        <lightning-textarea label="Notes" value={txForm.notes} data-field="notes" onchange={handleTxFormChange}></lightning-textarea>
+                    </div>
+                    <footer class="slds-modal__footer">
+                        <lightning-button label="Cancel" onclick={closeModals} class="slds-var-m-right_small"></lightning-button>
+                        <lightning-button label="Post Transaction" variant="brand" onclick={handleSaveTx} disabled={isSaving}></lightning-button>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+    </div>
+</template>

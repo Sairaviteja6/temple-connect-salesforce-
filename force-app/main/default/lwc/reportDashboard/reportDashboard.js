@@ -1,0 +1,209 @@
+import { LightningElement, wire } from 'lwc';
+import { ShowToastEvent } from 'lightning/platformShowToastEvent';
+import getPeethams from '@salesforce/apex/TempleService.getPeethams';
+import getAccessibleTemples from '@salesforce/apex/TempleService.getAccessibleTemples';
+import getConsolidatedAnalyticsByOrg from '@salesforce/apex/AnalyticsController.getConsolidatedAnalyticsByOrg';
+import getIncomeExpenditureStatementByOrg from '@salesforce/apex/DonationService.getIncomeExpenditureStatementByOrg';
+import getAnnouncements from '@salesforce/apex/AnnouncementService.getAnnouncements';
+import createAnnouncement from '@salesforce/apex/AnnouncementService.createAnnouncement';
+
+const BREAKDOWN_COLUMNS = [
+    { label: 'Code', fieldName: 'templeCode' },
+    { label: 'Temple / Branch', fieldName: 'templeName' },
+    { label: 'Parent Organization', fieldName: 'parentOrgName' },
+    { label: 'Relationship', fieldName: 'relationshipType' },
+    { label: 'Donations', fieldName: 'donations', type: 'currency', typeAttributes: { currencyCode: 'INR' } },
+    { label: 'Expenses', fieldName: 'expenses', type: 'currency', typeAttributes: { currencyCode: 'INR' } },
+    { label: 'Net Balance', fieldName: 'netBalance', type: 'currency', typeAttributes: { currencyCode: 'INR' } },
+    { label: 'Devotees', fieldName: 'devotees', type: 'number' },
+    { label: 'Sevas', fieldName: 'sevaBookings', type: 'number' },
+    { label: 'Low Stock', fieldName: 'lowStockItems', type: 'number' }
+];
+
+const STMT_COLUMNS = [
+    { label: 'Category / Purpose', fieldName: 'label' },
+    { label: 'Transactions', fieldName: 'recordCount', type: 'number' },
+    { label: 'Amount', fieldName: 'amount', type: 'currency', typeAttributes: { currencyCode: 'INR' } }
+];
+
+const ANN_COLUMNS = [
+    { label: 'Title', fieldName: 'Name' },
+    { label: 'Scope', fieldName: 'Scope__c' },
+    { label: 'Temple', fieldName: 'templeName' },
+    { label: 'Category', fieldName: 'Category__c' },
+    { label: 'Status', fieldName: 'Status__c' },
+    { label: 'Publish Date', fieldName: 'Publish_Date__c', type: 'date' }
+];
+
+export default class ReportDashboard extends LightningElement {
+    breakdownColumns = BREAKDOWN_COLUMNS;
+    stmtColumns = STMT_COLUMNS;
+    announcementColumns = ANN_COLUMNS;
+
+    organizations = [];
+    selectedOrgId = '';
+    temples = [];
+    analytics;
+    statement;
+    announcements = [];
+    showAnnModal = false;
+    isSaving = false;
+    annForm = this.blankAnnForm();
+
+    @wire(getPeethams)
+    wiredOrganizations({ data }) {
+        if (data) this.organizations = data;
+    }
+
+    @wire(getAccessibleTemples, { peethamId: null })
+    wiredTemples({ data }) {
+        if (data) this.temples = data;
+    }
+
+    get organizationOptions() {
+        const opts = [{ label: 'All Organizations (Consolidated)', value: '' }];
+        (this.organizations || []).forEach((o) => {
+            opts.push({
+                label: o.Organization_Type__c ? `${o.Name} (${o.Organization_Type__c})` : o.Name,
+                value: o.Id
+            });
+        });
+        return opts;
+    }
+
+    handleOrgChange(event) {
+        this.selectedOrgId = event.detail.value;
+        this.loadData();
+    }
+
+    connectedCallback() {
+        this.loadData();
+    }
+
+    blankAnnForm() {
+        return {
+            title: '',
+            scope: 'Peetham-Wide',
+            templeId: '',
+            category: 'Festival',
+            messageBody: '',
+            publishNow: true,
+            sendEmailNotification: false
+        };
+    }
+
+    get templeOptions() {
+        return (this.temples || []).map((t) => ({ label: `${t.name} (${t.templeCode})`, value: t.id }));
+    }
+
+    get scopeOptions() {
+        return [
+            { label: 'Peetham-Wide', value: 'Peetham-Wide' },
+            { label: 'Temple-Specific', value: 'Temple-Specific' }
+        ];
+    }
+
+    get categoryOptions() {
+        return ['Festival', 'Seva Update', 'General Notice', 'Urgent Alert'].map((c) => ({ label: c, value: c }));
+    }
+
+    get isTempleScope() {
+        return this.annForm.scope === 'Temple-Specific';
+    }
+
+    get hasBreakdown() {
+        return Boolean(this.analytics?.templeBreakdown?.length);
+    }
+
+    get hasAnnouncements() {
+        return this.announcements.length > 0;
+    }
+
+    get announcementRows() {
+        return this.announcements.map((a) => ({
+            ...a,
+            templeName: a.Scope__c === 'Peetham-Wide' ? 'All Temples' : (a.Temple__r?.Name || '')
+        }));
+    }
+
+    async loadData() {
+        try {
+            const orgId = this.selectedOrgId || null;
+            const [analyticsRes, stmtRes, annRes] = await Promise.all([
+                getConsolidatedAnalyticsByOrg({ organizationId: orgId }),
+                getIncomeExpenditureStatementByOrg({ organizationId: orgId, templeId: null, startDate: null, endDate: null }),
+                getAnnouncements({ templeId: null })
+            ]);
+            this.analytics = analyticsRes;
+            this.statement = stmtRes;
+            this.announcements = annRes;
+        } catch (err) {
+            this.showToast('Error', this.extractError(err), 'error');
+        }
+    }
+
+    handleExportStatement() {
+        if (!this.statement) return;
+        const lines = ['Type,Category,Transactions,Amount_INR'];
+        (this.statement.incomeByPurpose || []).forEach((r) => lines.push(`Income,${r.label},${r.recordCount},${r.amount}`));
+        (this.statement.expenseByCategory || []).forEach((r) => lines.push(`Expense,${r.label},${r.recordCount},${r.amount}`));
+        lines.push(`Summary,Net Surplus,,${this.statement.netSurplus}`);
+        const link = document.createElement('a');
+        link.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(lines.join('\n'));
+        link.download = 'temple_connect_income_expenditure.csv';
+        link.click();
+    }
+
+    openAnnModal() {
+        this.annForm = { ...this.blankAnnForm(), templeId: this.temples[0]?.id || '' };
+        this.showAnnModal = true;
+    }
+
+    closeModal() {
+        this.showAnnModal = false;
+    }
+
+    handleAnnFormChange(event) {
+        const f = event.currentTarget.dataset.field;
+        this.annForm = { ...this.annForm, [f]: event.detail.value };
+    }
+
+    handleAnnCheckbox(event) {
+        const f = event.currentTarget.dataset.field;
+        this.annForm = { ...this.annForm, [f]: event.detail.checked };
+    }
+
+    async handleSaveAnn() {
+        if (!this.annForm.title || !this.annForm.messageBody) {
+            this.showToast('Validation', 'Title and Message Body are required.', 'warning');
+            return;
+        }
+        this.isSaving = true;
+        try {
+            await createAnnouncement({
+                title: this.annForm.title,
+                scope: this.annForm.scope,
+                templeId: this.annForm.scope === 'Temple-Specific' ? this.annForm.templeId : null,
+                category: this.annForm.category,
+                messageBody: this.annForm.messageBody,
+                publishNow: this.annForm.publishNow,
+                sendEmailNotification: this.annForm.sendEmailNotification
+            });
+            this.showToast('Saved', 'Announcement saved.', 'success');
+            this.showAnnModal = false;
+            await this.loadData();
+        } catch (err) {
+            this.showToast('Error', this.extractError(err), 'error');
+        } finally {
+            this.isSaving = false;
+        }
+    }
+
+    showToast(title, message, variant) {
+        this.dispatchEvent(new ShowToastEvent({ title, message, variant }));
+    }
+
+    extractError(err) {
+        return err?.body?.message || err?.message || 'An unexpected error occurred.';
+    }
+}

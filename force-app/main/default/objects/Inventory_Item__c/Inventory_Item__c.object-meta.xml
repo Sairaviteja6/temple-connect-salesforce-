@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/soap/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>Inventory catalogue and stock thresholds per affiliated Temple.</description>
+    <enableActivities>true</enableActivities>
+    <enableBulkApi>true</enableBulkApi>
+    <enableHistory>true</enableHistory>
+    <enableReports>true</enableReports>
+    <enableSearch>true</enableSearch>
+    <enableSharing>true</enableSharing>
+    <enableStreamingApi>true</enableStreamingApi>
+    <label>Inventory Item</label>
+    <nameField>
+        <label>Item Name</label>
+        <type>Text</type>
+    </nameField>
+    <pluralLabel>Inventory Items</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

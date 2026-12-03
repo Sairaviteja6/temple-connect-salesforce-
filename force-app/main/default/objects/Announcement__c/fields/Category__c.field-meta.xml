@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/soap/04/metadata">
+    <fullName>Category__c</fullName>
+    <label>Category</label>
+    <required>true</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>Festival</fullName><default>true</default><label>Festival</label></value>
+            <value><fullName>Seva Update</fullName><default>false</default><label>Seva Update</label></value>
+            <value><fullName>General Notice</fullName><default>false</default><label>General Notice</label></value>
+            <value><fullName>Urgent Alert</fullName><default>false</default><label>Urgent Alert</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

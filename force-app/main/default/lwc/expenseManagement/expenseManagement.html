@@ -1,0 +1,89 @@
+<template>
+    <div class="slds-var-p-around_small">
+        <lightning-card title="Temple Expenses" icon-name="standard:orders">
+            <div slot="actions">
+                <template if:true={canManageFinancials}>
+                    <lightning-button label="Record Expense" variant="brand" icon-name="utility:add" onclick={openCreateModal}></lightning-button>
+                </template>
+            </div>
+
+            <div class="slds-var-p-horizontal_medium slds-var-p-bottom_medium">
+                <lightning-layout vertical-align="end" pull-to-boundary="small" class="slds-var-m-bottom_medium">
+                    <lightning-layout-item size="12" medium-device-size="5" padding="horizontal-small">
+                        <lightning-combobox label="Temple" value={templeFilter} options={templeFilterOptions} onchange={handleTempleFilterChange}></lightning-combobox>
+                    </lightning-layout-item>
+                    <lightning-layout-item size="12" medium-device-size="5" padding="horizontal-small">
+                        <lightning-combobox label="Category" value={categoryFilter} options={categoryFilterOptions} onchange={handleCategoryFilterChange}></lightning-combobox>
+                    </lightning-layout-item>
+                    <lightning-layout-item size="12" medium-device-size="2" padding="horizontal-small">
+                        <lightning-button label="Refresh" icon-name="utility:refresh" onclick={loadExpenses}></lightning-button>
+                    </lightning-layout-item>
+                </lightning-layout>
+
+                <template if:true={isLoading}>
+                    <div class="slds-is-relative slds-var-p-around_large">
+                        <lightning-spinner alternative-text="Loading Expenses" size="medium"></lightning-spinner>
+                    </div>
+                </template>
+
+                <template if:false={isLoading}>
+                    <template if:true={hasExpenses}>
+                        <lightning-datatable
+                            key-field="Id"
+                            data={expenseRows}
+                            columns={columns}
+                            hide-checkbox-column="true"
+                            onrowaction={handleRowAction}
+                        ></lightning-datatable>
+                    </template>
+                    <template if:false={hasExpenses}>
+                        <p class="slds-text-color_weak slds-var-p-vertical_medium">No expenses recorded for the selected filters.</p>
+                    </template>
+                </template>
+            </div>
+        </lightning-card>
+
+        <template if:true={showCreateModal}>
+            <section role="dialog" tabindex="-1" aria-modal="true" class="slds-modal slds-fade-in-open slds-modal_medium">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header">
+                        <h2 class="slds-modal__title">Record Expense</h2>
+                    </header>
+                    <div class="slds-modal__content slds-var-p-around_medium">
+                        <div class="slds-grid slds-wrap slds-gutters">
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12 slds-var-m-bottom_small">
+                                <lightning-combobox label="Temple" required value={form.templeId} options={templeOptions} data-field="templeId" onchange={handleFormChange}></lightning-combobox>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12 slds-var-m-bottom_small">
+                                <lightning-combobox label="Category" required value={form.category} options={categoryOptions} data-field="category" onchange={handleFormChange}></lightning-combobox>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_4-of-12 slds-var-m-bottom_small">
+                                <lightning-input type="number" step="0.01" min="1" label="Amount (INR)" required value={form.amount} data-field="amount" onchange={handleFormChange}></lightning-input>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_4-of-12 slds-var-m-bottom_small">
+                                <lightning-input type="date" label="Expense Date" required value={form.expenseDate} data-field="expenseDate" onchange={handleFormChange}></lightning-input>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_4-of-12 slds-var-m-bottom_small">
+                                <lightning-combobox label="Payment Mode" required value={form.paymentMode} options={paymentModeOptions} data-field="paymentMode" onchange={handleFormChange}></lightning-combobox>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12 slds-var-m-bottom_small">
+                                <lightning-input label="Vendor Name" value={form.vendorName} data-field="vendorName" onchange={handleFormChange}></lightning-input>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12 slds-var-m-bottom_small">
+                                <lightning-input label="Invoice Reference" value={form.invoiceReference} data-field="invoiceReference" onchange={handleFormChange}></lightning-input>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1">
+                                <lightning-textarea label="Description" value={form.description} data-field="description" onchange={handleFormChange}></lightning-textarea>
+                            </div>
+                        </div>
+                    </div>
+                    <footer class="slds-modal__footer">
+                        <lightning-button label="Cancel" onclick={closeModal} class="slds-var-m-right_small"></lightning-button>
+                        <lightning-button label="Submit Expense" variant="brand" onclick={handleSaveExpense} disabled={isSaving}></lightning-button>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+    </div>
+</template>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Primary_Temple__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>Primary or initial Temple where this devotee registered.</description>
+    <label>Primary Temple</label>
+    <referenceTo>Account</referenceTo>
+    <relationshipLabel>Primary Devotees</relationshipLabel>
+    <relationshipName>Primary_Devotees</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

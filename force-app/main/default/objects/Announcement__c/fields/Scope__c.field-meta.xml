@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/soap/04/metadata">
+    <fullName>Scope__c</fullName>
+    <label>Scope</label>
+    <required>true</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>Peetham-Wide</fullName><default>false</default><label>Peetham-Wide</label></value>
+            <value><fullName>Temple-Specific</fullName><default>true</default><label>Temple-Specific</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

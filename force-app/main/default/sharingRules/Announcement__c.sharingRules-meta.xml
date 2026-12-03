@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<SharingRules xmlns="http://soap.sforce.com/soap/04/metadata">
+    <sharingCriteriaRules>
+        <fullName>Share_Published_Organization_Announcements</fullName>
+        <accessLevel>Read</accessLevel>
+        <description>Shares published Peetham-Wide / organization-wide announcements with all internal users.</description>
+        <label>Share Published Organization Announcements</label>
+        <sharedTo>
+            <allInternalUsers></allInternalUsers>
+        </sharedTo>
+        <criteriaItems>
+            <field>Scope__c</field>
+            <operation>equals</operation>
+            <value>Peetham-Wide</value>
+        </criteriaItems>
+        <criteriaItems>
+            <field>Status__c</field>
+            <operation>equals</operation>
+            <value>Published</value>
+        </criteriaItems>
+        <includeRecordsOwnedByAll>true</includeRecordsOwnedByAll>
+    </sharingCriteriaRules>
+</SharingRules>

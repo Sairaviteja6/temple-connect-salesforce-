@@ -1,0 +1,13 @@
+{
+  "name": "temple-connect",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Temple Connect - Centralized Multi-Temple Management Platform on Salesforce",
+  "scripts": {
+    "lint": "eslint force-app/**/lwc/**/*.js",
+    "test:unit": "sfdx-lwc-jest",
+    "deploy:check": "sf project deploy start --dry-run --manifest manifest/package.xml",
+    "deploy:org": "sf project deploy start --manifest manifest/package.xml"
+  },
+  "devDependencies": {}
+}

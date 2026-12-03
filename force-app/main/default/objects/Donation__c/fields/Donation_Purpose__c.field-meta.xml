@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/soap/2006/04/metadata">
+    <fullName>Donation_Purpose__c</fullName>
+    <label>Donation Purpose</label>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>General Hundi</fullName><default>true</default><label>General Hundi</label></value>
+            <value><fullName>Annadanam</fullName><default>false</default><label>Annadanam</label></value>
+            <value><fullName>Temple Construction</fullName><default>false</default><label>Temple Construction</label></value>
+            <value><fullName>Festival</fullName><default>false</default><label>Festival</label></value>
+            <value><fullName>Vedic Education</fullName><default>false</default><label>Vedic Education</label></value>
+            <value><fullName>Seva</fullName><default>false</default><label>Seva</label></value>
+            <value><fullName>Other</fullName><default>false</default><label>Other</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

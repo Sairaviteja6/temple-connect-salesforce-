@@ -1,0 +1,21 @@
+.tc-qr-matrix {
+    display: grid;
+    grid-template-columns: repeat(15, 10px);
+    grid-template-rows: repeat(15, 10px);
+    gap: 1px;
+    background: #ffffff;
+    border: 1px solid #d8dde6;
+    padding: 0.5rem;
+    width: fit-content;
+    margin: 0 auto;
+}
+
+.tc-qr-cell {
+    width: 10px;
+    height: 10px;
+    background: #ffffff;
+}
+
+.tc-qr-dark {
+    background: #181818;
+}

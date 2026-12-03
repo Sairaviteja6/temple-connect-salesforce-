@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/soap/04/metadata">
+    <fullName>Organization_Type__c</fullName>
+    <description>Classifies central organizations (Peetham, Matha, Endowment Department, Temple Trust) and individual Temples or Branches.</description>
+    <label>Organization Type</label>
+    <required>false</required>
+    <trackFeedHistory>false</trackFeedHistory>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>Peetham</fullName><default>false</default><label>Peetham</label></value>
+            <value><fullName>Matha</fullName><default>false</default><label>Matha</label></value>
+            <value><fullName>Endowment Department</fullName><default>false</default><label>Endowment Department</label></value>
+            <value><fullName>Temple Trust</fullName><default>false</default><label>Temple Trust</label></value>
+            <value><fullName>Temple</fullName><default>true</default><label>Temple</label></value>
+            <value><fullName>Branch / Centre</fullName><default>false</default><label>Branch / Centre</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/soap/2006/04/metadata">
+    <fullName>Seva__c</fullName>
+    <deleteConstraint>Restrict</deleteConstraint>
+    <label>Seva</label>
+    <referenceTo>Seva__c</referenceTo>
+    <relationshipLabel>Seva Bookings</relationshipLabel>
+    <relationshipName>Seva_Bookings</relationshipName>
+    <required>true</required>
+    <trackHistory>true</trackHistory>
+    <type>Lookup</type>
+</CustomField>

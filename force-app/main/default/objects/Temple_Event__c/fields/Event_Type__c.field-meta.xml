@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/soap/2006/04/metadata">
+    <fullName>Event_Type__c</fullName>
+    <label>Event Type</label>
+    <required>true</required>
+    <trackHistory>false</trackHistory>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>Festival</fullName><default>true</default><label>Festival</label></value>
+            <value><fullName>Pravachanam</fullName><default>false</default><label>Pravachanam</label></value>
+            <value><fullName>Annadanam</fullName><default>false</default><label>Annadanam</label></value>
+            <value><fullName>Rathotsavam</fullName><default>false</default><label>Rathotsavam</label></value>
+            <value><fullName>Volunteer Drive</fullName><default>false</default><label>Volunteer Drive</label></value>
+            <value><fullName>Other</fullName><default>false</default><label>Other</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/soap/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>Official donation receipt records linked to Donations and Temples.</description>
+    <enableActivities>false</enableActivities>
+    <enableBulkApi>true</enableBulkApi>
+    <enableHistory>true</enableHistory>
+    <enableReports>true</enableReports>
+    <enableSearch>true</enableSearch>
+    <enableSharing>true</enableSharing>
+    <enableStreamingApi>true</enableStreamingApi>
+    <label>Donation Receipt</label>
+    <nameField>
+        <displayFormat>RCP-{000000}</displayFormat>
+        <label>Receipt Record</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Donation Receipts</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

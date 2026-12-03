@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomApplication xmlns="http://soap.sforce.com/soap/04/metadata">
+    <brand>
+        <headerColor>#0176D3</headerColor>
+        <shouldOverrideOrgTheme>false</shouldOverrideOrgTheme>
+    </brand>
+    <description>Centralized multi-temple management platform built natively on Salesforce Lightning.</description>
+    <formFactors>Small</formFactors>
+    <formFactors>Large</formFactors>
+    <isNavAutoTempTabsDisabled>false</isNavAutoTempTabsDisabled>
+    <isNavPersonalizationDisabled>false</isNavPersonalizationDisabled>
+    <isNavTabPersistenceDisabled>false</isNavTabPersistenceDisabled>
+    <isOmniPinnedViewEnabled>false</isOmniPinnedViewEnabled>
+    <label>Temple Connect</label>
+    <navType>Standard</navType>
+    <tabs>TC_Peetham_Dashboard</tabs>
+    <tabs>TC_Temple_Dashboard</tabs>
+    <tabs>TC_Temple_Management</tabs>
+    <tabs>TC_Devotee_CRM</tabs>
+    <tabs>TC_Donation_Management</tabs>
+    <tabs>TC_Expense_Management</tabs>
+    <tabs>TC_Seva_Management</tabs>
+    <tabs>TC_Event_Management</tabs>
+    <tabs>TC_Inventory_Management</tabs>
+    <tabs>TC_Analytics_Dashboard</tabs>
+    <tabs>TC_Devotee_Portal</tabs>
+    <tabs>standard-Account</tabs>
+    <tabs>standard-Contact</tabs>
+    <tabs>Donation__c</tabs>
+    <tabs>Expense__c</tabs>
+    <tabs>Seva_Booking__c</tabs>
+    <tabs>Temple_Event__c</tabs>
+    <tabs>Inventory_Item__c</tabs>
+    <tabs>standard-report</tabs>
+    <tabs>standard-Dashboard</tabs>
+    <uiType>Lightning</uiType>
+</CustomApplication>

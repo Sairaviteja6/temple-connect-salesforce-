@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Report xmlns="http://soap.sforce.com/soap/04/metadata">
+    <columns><field>CUST_NAME</field></columns>
+    <columns><field>Event_Registration__c.Temple_Event__c</field></columns>
+    <columns><field>Event_Registration__c.Devotee__c</field></columns>
+    <columns><aggregateTypes>Sum</aggregateTypes><field>Event_Registration__c.Attendee_Count__c</field></columns>
+    <columns><field>Event_Registration__c.Registration_Status__c</field></columns>
+    <format>Summary</format>
+    <groupingsDown><dateGranularity>Day</dateGranularity><field>Event_Registration__c.Temple__c</field><sortOrder>Asc</sortOrder></groupingsDown>
+    <name>Event Registrations by Temple</name>
+    <reportType>CustomEntity$Event_Registration__c</reportType>
+    <scope>organization</scope>
+    <showDetails>true</showDetails>
+    <timeFrameFilter>
+        <dateColumn>CUST_CREATED_DATE</dateColumn>
+        <interval>INTERVAL_CUSTOM</interval>
+    </timeFrameFilter>
+</Report>

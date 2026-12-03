@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Opt_In_Requires_Master_Consent</fullName>
+    <active>true</active>
+    <description>Email or SMS/WhatsApp opt-in requires master Communication Consent to be checked.</description>
+    <errorConditionFormula>(Email_Opt_In__c || SMS_WhatsApp_Opt_In__c) &amp;&amp; NOT(Communication_Consent__c)</errorConditionFormula>
+    <errorDisplayField>Communication_Consent__c</errorDisplayField>
+    <errorMessage>Master Communication Consent must be checked before enabling Email or SMS/WhatsApp opt-in.</errorMessage>
+</ValidationRule>

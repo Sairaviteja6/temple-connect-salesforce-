@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<RecordType xmlns="http://soap.sforce.com/soap/04/metadata">
+    <fullName>Peetham</fullName>
+    <active>true</active>
+    <description>Parent religious organization (Peetham, Matha, Endowment Department, or Temple Trust) managing affiliated temples and branches.</description>
+    <label>Parent Organization (Peetham / Trust / Board)</label>
+    <picklistValues>
+        <picklist>Operational_Status__c</picklist>
+        <values><fullName>Active</fullName><default>true</default></values>
+        <values><fullName>Inactive</fullName><default>false</default></values>
+        <values><fullName>Upcoming</fullName><default>false</default></values>
+    </picklistValues>
+    <picklistValues>
+        <picklist>Organization_Type__c</picklist>
+        <values><fullName>Peetham</fullName><default>true</default></values>
+        <values><fullName>Matha</fullName><default>false</default></values>
+        <values><fullName>Endowment Department</fullName><default>false</default></values>
+        <values><fullName>Temple Trust</fullName><default>false</default></values>
+    </picklistValues>
+    <picklistValues>
+        <picklist>Relationship_Type__c</picklist>
+        <values><fullName>Headquarters</fullName><default>true</default></values>
+    </picklistValues>
+    <picklistValues>
+        <picklist>Verification_Status__c</picklist>
+        <values><fullName>Verified</fullName><default>false</default></values>
+        <values><fullName>Unverified</fullName><default>false</default></values>
+        <values><fullName>Pending Verification</fullName><default>true</default></values>
+    </picklistValues>
+</RecordType>

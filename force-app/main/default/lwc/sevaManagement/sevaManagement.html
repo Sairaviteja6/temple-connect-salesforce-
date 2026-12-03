@@ -1,0 +1,87 @@
+<template>
+    <div class="slds-var-p-around_small">
+        <lightning-card title="Sevas &amp; Bookings" icon-name="standard:event">
+            <div slot="actions">
+                <template if:true={canManageSevas}>
+                    <lightning-button label="New Seva" onclick={openCreateSevaModal} class="slds-var-m-right_x-small"></lightning-button>
+                    <lightning-button label="Book Seva" variant="brand" icon-name="utility:add" onclick={openBookModal}></lightning-button>
+                </template>
+            </div>
+
+            <div class="slds-var-p-horizontal_medium slds-var-p-bottom_medium">
+                <lightning-layout vertical-align="end" pull-to-boundary="small" class="slds-var-m-bottom_medium">
+                    <lightning-layout-item size="12" medium-device-size="6" padding="horizontal-small">
+                        <lightning-combobox label="Filter by Temple" value={templeFilter} options={templeFilterOptions} onchange={handleTempleFilterChange}></lightning-combobox>
+                    </lightning-layout-item>
+                    <lightning-layout-item size="12" medium-device-size="2" padding="horizontal-small">
+                        <lightning-button label="Refresh" icon-name="utility:refresh" onclick={loadData}></lightning-button>
+                    </lightning-layout-item>
+                </lightning-layout>
+
+                <lightning-tabset>
+                    <lightning-tab label="Seva Catalogue">
+                        <template if:true={hasSevas}>
+                            <lightning-datatable key-field="Id" data={sevaRows} columns={sevaColumns} hide-checkbox-column="true" onrowaction={handleSevaRowAction}></lightning-datatable>
+                        </template>
+                        <template if:false={hasSevas}>
+                            <p class="slds-text-color_weak slds-var-p-vertical_medium">No Sevas configured yet.</p>
+                        </template>
+                    </lightning-tab>
+                    <lightning-tab label="Seva Bookings">
+                        <template if:true={hasBookings}>
+                            <lightning-datatable key-field="Id" data={bookingRows} columns={bookingColumns} hide-checkbox-column="true" onrowaction={handleBookingRowAction}></lightning-datatable>
+                        </template>
+                        <template if:false={hasBookings}>
+                            <p class="slds-text-color_weak slds-var-p-vertical_medium">No Seva bookings yet.</p>
+                        </template>
+                    </lightning-tab>
+                </lightning-tabset>
+            </div>
+        </lightning-card>
+
+        <!-- New Seva Modal -->
+        <template if:true={showSevaModal}>
+            <section role="dialog" tabindex="-1" aria-modal="true" class="slds-modal slds-fade-in-open">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header"><h2 class="slds-modal__title">New Seva</h2></header>
+                    <div class="slds-modal__content slds-var-p-around_medium">
+                        <lightning-combobox label="Temple" required value={sevaForm.templeId} options={templeOptions} data-field="templeId" onchange={handleSevaFormChange} class="slds-var-m-bottom_small"></lightning-combobox>
+                        <lightning-input label="Seva Name" required value={sevaForm.name} data-field="name" onchange={handleSevaFormChange} class="slds-var-m-bottom_small"></lightning-input>
+                        <lightning-combobox label="Category" required value={sevaForm.category} options={categoryOptions} data-field="category" onchange={handleSevaFormChange} class="slds-var-m-bottom_small"></lightning-combobox>
+                        <lightning-input type="number" step="0.01" min="0" label="Fee (INR)" required value={sevaForm.fee} data-field="fee" onchange={handleSevaFormChange} class="slds-var-m-bottom_small"></lightning-input>
+                        <lightning-input type="number" min="1" label="Daily Available Slots" required value={sevaForm.defaultDailySlots} data-field="defaultDailySlots" onchange={handleSevaFormChange} class="slds-var-m-bottom_small"></lightning-input>
+                        <lightning-textarea label="Description" value={sevaForm.description} data-field="description" onchange={handleSevaFormChange}></lightning-textarea>
+                    </div>
+                    <footer class="slds-modal__footer">
+                        <lightning-button label="Cancel" onclick={closeModals} class="slds-var-m-right_small"></lightning-button>
+                        <lightning-button label="Create Seva" variant="brand" onclick={handleSaveSeva} disabled={isSaving}></lightning-button>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+
+        <!-- Book Seva Modal -->
+        <template if:true={showBookModal}>
+            <section role="dialog" tabindex="-1" aria-modal="true" class="slds-modal slds-fade-in-open">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header"><h2 class="slds-modal__title">Book Seva</h2></header>
+                    <div class="slds-modal__content slds-var-p-around_medium">
+                        <lightning-combobox label="Seva" required value={bookForm.sevaId} options={sevaOptions} data-field="sevaId" onchange={handleBookFormChange} class="slds-var-m-bottom_small"></lightning-combobox>
+                        <lightning-combobox label="Devotee" required value={bookForm.devoteeId} options={devoteeOptions} data-field="devoteeId" onchange={handleBookFormChange} class="slds-var-m-bottom_small"></lightning-combobox>
+                        <lightning-input type="date" label="Booking Date" required value={bookForm.bookingDate} data-field="bookingDate" onchange={handleBookFormChange} class="slds-var-m-bottom_small"></lightning-input>
+                        <lightning-combobox label="Slot Time" required value={bookForm.slotTime} options={slotOptions} data-field="slotTime" onchange={handleBookFormChange} class="slds-var-m-bottom_small"></lightning-combobox>
+                        <lightning-input type="number" min="1" label="Quantity" required value={bookForm.quantity} data-field="quantity" onchange={handleBookFormChange} class="slds-var-m-bottom_small"></lightning-input>
+                        <lightning-input label="Assigned Priest Name" value={bookForm.assignedPriestName} data-field="assignedPriestName" onchange={handleBookFormChange} class="slds-var-m-bottom_small"></lightning-input>
+                        <lightning-textarea label="Sankalpam Notes" value={bookForm.sankalpamNotes} data-field="sankalpamNotes" onchange={handleBookFormChange}></lightning-textarea>
+                    </div>
+                    <footer class="slds-modal__footer">
+                        <lightning-button label="Cancel" onclick={closeModals} class="slds-var-m-right_small"></lightning-button>
+                        <lightning-button label="Confirm Booking" variant="brand" onclick={handleSaveBooking} disabled={isSaving}></lightning-button>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+    </div>
+</template>

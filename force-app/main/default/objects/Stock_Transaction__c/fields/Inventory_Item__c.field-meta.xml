@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/soap/04/metadata">
+    <fullName>Inventory_Item__c</fullName>
+    <deleteConstraint>Restrict</deleteConstraint>
+    <label>Inventory Item</label>
+    <referenceTo>Inventory_Item__c</referenceTo>
+    <relationshipLabel>Stock Transactions</relationshipLabel>
+    <relationshipName>Stock_Transactions</relationshipName>
+    <required>true</required>
+    <trackHistory>true</trackHistory>
+    <type>Lookup</type>
+</CustomField>

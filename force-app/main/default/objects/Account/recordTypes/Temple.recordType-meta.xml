@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<RecordType xmlns="http://soap.sforce.com/soap/04/metadata">
+    <fullName>Temple</fullName>
+    <active>true</active>
+    <description>Individual Temple, Matha, or Branch managed or affiliated under a Parent Organization.</description>
+    <label>Temple / Branch</label>
+    <picklistValues>
+        <picklist>Operational_Status__c</picklist>
+        <values><fullName>Active</fullName><default>true</default></values>
+        <values><fullName>Inactive</fullName><default>false</default></values>
+        <values><fullName>Under Maintenance</fullName><default>false</default></values>
+        <values><fullName>Upcoming</fullName><default>false</default></values>
+    </picklistValues>
+    <picklistValues>
+        <picklist>Organization_Type__c</picklist>
+        <values><fullName>Temple</fullName><default>true</default></values>
+        <values><fullName>Branch / Centre</fullName><default>false</default></values>
+        <values><fullName>Matha</fullName><default>false</default></values>
+    </picklistValues>
+    <picklistValues>
+        <picklist>Relationship_Type__c</picklist>
+        <values><fullName>Managed</fullName><default>true</default></values>
+        <values><fullName>Affiliated</fullName><default>false</default></values>
+        <values><fullName>Supported</fullName><default>false</default></values>
+        <values><fullName>Branch / Centre</fullName><default>false</default></values>
+    </picklistValues>
+    <picklistValues>
+        <picklist>Verification_Status__c</picklist>
+        <values><fullName>Verified</fullName><default>false</default></values>
+        <values><fullName>Unverified</fullName><default>false</default></values>
+        <values><fullName>Pending Verification</fullName><default>true</default></values>
+    </picklistValues>
+</RecordType>

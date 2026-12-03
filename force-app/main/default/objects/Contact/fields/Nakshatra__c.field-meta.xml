@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Nakshatra__c</fullName>
+    <label>Nakshatra</label>
+    <required>false</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>Ashwini</fullName><default>false</default><label>Ashwini</label></value>
+            <value><fullName>Bharani</fullName><default>false</default><label>Bharani</label></value>
+            <value><fullName>Krittika</fullName><default>false</default><label>Krittika</label></value>
+            <value><fullName>Rohini</fullName><default>false</default><label>Rohini</label></value>
+            <value><fullName>Mrigashira</fullName><default>false</default><label>Mrigashira</label></value>
+            <value><fullName>Ardra</fullName><default>false</default><label>Ardra</label></value>
+            <value><fullName>Punarvasu</fullName><default>false</default><label>Punarvasu</label></value>
+            <value><fullName>Pushya</fullName><default>false</default><label>Pushya</label></value>
+            <value><fullName>Ashlesha</fullName><default>false</default><label>Ashlesha</label></value>
+            <value><fullName>Magha</fullName><default>false</default><label>Magha</label></value>
+            <value><fullName>Purva Phalguni</fullName><default>false</default><label>Purva Phalguni</label></value>
+            <value><fullName>Uttara Phalguni</fullName><default>false</default><label>Uttara Phalguni</label></value>
+            <value><fullName>Hasta</fullName><default>false</default><label>Hasta</label></value>
+            <value><fullName>Chitra</fullName><default>false</default><label>Chitra</label></value>
+            <value><fullName>Swati</fullName><default>false</default><label>Swati</label></value>
+            <value><fullName>Vishakha</fullName><default>false</default><label>Vishakha</label></value>
+            <value><fullName>Anuradha</fullName><default>false</default><label>Anuradha</label></value>
+            <value><fullName>Jyeshtha</fullName><default>false</default><label>Jyeshtha</label></value>
+            <value><fullName>Mula</fullName><default>false</default><label>Mula</label></value>
+            <value><fullName>Purva Ashadha</fullName><default>false</default><label>Purva Ashadha</label></value>
+            <value><fullName>Uttara Ashadha</fullName><default>false</default><label>Uttara Ashadha</label></value>
+            <value><fullName>Shravana</fullName><default>false</default><label>Shravana</label></value>
+            <value><fullName>Dhanishta</fullName><default>false</default><label>Dhanishta</label></value>
+            <value><fullName>Shatabhisha</fullName><default>false</default><label>Shatabhisha</label></value>
+            <value><fullName>Purva Bhadrapada</fullName><default>false</default><label>Purva Bhadrapada</label></value>
+            <value><fullName>Uttara Bhadrapada</fullName><default>false</default><label>Uttara Bhadrapada</label></value>
+            <value><fullName>Revati</fullName><default>false</default><label>Revati</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

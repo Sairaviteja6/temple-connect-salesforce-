@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/soap/2006/04/metadata">
+    <fullName>Expense_Category__c</fullName>
+    <label>Expense Category</label>
+    <required>true</required>
+    <trackHistory>true</trackHistory>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>Pooja Samagri</fullName><default>true</default><label>Pooja Samagri</label></value>
+            <value><fullName>Annadanam / Prasadam</fullName><default>false</default><label>Annadanam / Prasadam</label></value>
+            <value><fullName>Utilities</fullName><default>false</default><label>Utilities</label></value>
+            <value><fullName>Maintenance</fullName><default>false</default><label>Maintenance</label></value>
+            <value><fullName>Staff / Honorarium</fullName><default>false</default><label>Staff / Honorarium</label></value>
+            <value><fullName>Event Expenses</fullName><default>false</default><label>Event Expenses</label></value>
+            <value><fullName>Inventory Purchase</fullName><default>false</default><label>Inventory Purchase</label></value>
+            <value><fullName>Administrative</fullName><default>false</default><label>Administrative</label></value>
+            <value><fullName>Other</fullName><default>false</default><label>Other</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

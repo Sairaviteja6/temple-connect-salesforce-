@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Layout xmlns="http://soap.sforce.com/soap/04/metadata">
+    <layoutSections>
+        <customLabel>false</customLabel>
+        <detailHeading>false</detailHeading>
+        <editHeading>true</editHeading>
+        <label>Information</label>
+        <layoutColumns>
+            <layoutItems><behavior>Readonly</behavior><field>Name</field></layoutItems>
+            <layoutItems><behavior>Required</behavior><field>Temple__c</field></layoutItems>
+            <layoutItems><behavior>Required</behavior><field>Seva__c</field></layoutItems>
+            <layoutItems><behavior>Required</behavior><field>Devotee__c</field></layoutItems>
+        </layoutColumns>
+        <layoutColumns>
+            <layoutItems><behavior>Required</behavior><field>Booking_Date__c</field></layoutItems>
+            <layoutItems><behavior>Required</behavior><field>Slot_Time__c</field></layoutItems>
+            <layoutItems><behavior>Required</behavior><field>Quantity__c</field></layoutItems>
+            <layoutItems><behavior>Edit</behavior><field>Total_Amount__c</field></layoutItems>
+            <layoutItems><behavior>Required</behavior><field>Status__c</field></layoutItems>
+        </layoutColumns>
+        <style>TwoColumnsTopToBottom</style>
+    </layoutSections>
+    <layoutSections>
+        <customLabel>true</customLabel>
+        <detailHeading>true</detailHeading>
+        <editHeading>true</editHeading>
+        <label>Execution &amp; Sankalpam</label>
+        <layoutColumns>
+            <layoutItems><behavior>Edit</behavior><field>Assigned_Coordinator__c</field></layoutItems>
+            <layoutItems><behavior>Edit</behavior><field>Assigned_Priest_Name__c</field></layoutItems>
+        </layoutColumns>
+        <layoutColumns>
+            <layoutItems><behavior>Edit</behavior><field>Related_Donation__c</field></layoutItems>
+            <layoutItems><behavior>Edit</behavior><field>Sankalpam_Notes__c</field></layoutItems>
+        </layoutColumns>
+        <style>TwoColumnsLeftToRight</style>
+    </layoutSections>
+    <showEmailCheckbox>false</showEmailCheckbox>
+    <showRunAssignmentRulesCheckbox>false</showRunAssignmentRulesCheckbox>
+    <showSubmitAndAttachButton>false</showSubmitAndAttachButton>
+</Layout>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Rashi__c</fullName>
+    <label>Rashi</label>
+    <required>false</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>Mesha</fullName><default>false</default><label>Mesha</label></value>
+            <value><fullName>Vrishabha</fullName><default>false</default><label>Vrishabha</label></value>
+            <value><fullName>Mithuna</fullName><default>false</default><label>Mithuna</label></value>
+            <value><fullName>Karka</fullName><default>false</default><label>Karka</label></value>
+            <value><fullName>Simha</fullName><default>false</default><label>Simha</label></value>
+            <value><fullName>Kanya</fullName><default>false</default><label>Kanya</label></value>
+            <value><fullName>Tula</fullName><default>false</default><label>Tula</label></value>
+            <value><fullName>Vrishchika</fullName><default>false</default><label>Vrishchika</label></value>
+            <value><fullName>Dhanu</fullName><default>false</default><label>Dhanu</label></value>
+            <value><fullName>Makara</fullName><default>false</default><label>Makara</label></value>
+            <value><fullName>Kumbha</fullName><default>false</default><label>Kumbha</label></value>
+            <value><fullName>Meena</fullName><default>false</default><label>Meena</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

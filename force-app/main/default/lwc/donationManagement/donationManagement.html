@@ -1,0 +1,225 @@
+<template>
+    <div class="slds-var-p-around_small">
+        <lightning-card title="Donations &amp; Receipts" icon-name="standard:currency">
+            <div slot="actions">
+                <template if:true={canManageFinancials}>
+                    <lightning-button
+                        label="Record Donation"
+                        variant="brand"
+                        icon-name="utility:add"
+                        onclick={openRecordModal}
+                    ></lightning-button>
+                </template>
+            </div>
+
+            <div class="slds-var-p-horizontal_medium slds-var-p-bottom_medium">
+                <!-- Financial KPIs -->
+                <template if:true={summary}>
+                    <lightning-layout multiple-rows="true" pull-to-boundary="small" class="slds-var-m-bottom_medium">
+                        <lightning-layout-item size="12" small-device-size="6" large-device-size="3" padding="around-small">
+                            <div class="slds-box slds-theme_shade">
+                                <p class="slds-text-title_caps slds-text-color_weak">Today's Collection</p>
+                                <p class="slds-text-heading_medium slds-var-m-top_xx-small">
+                                    <lightning-formatted-number value={summary.todayDonations} format-style="currency" currency-code="INR"></lightning-formatted-number>
+                                </p>
+                            </div>
+                        </lightning-layout-item>
+                        <lightning-layout-item size="12" small-device-size="6" large-device-size="3" padding="around-small">
+                            <div class="slds-box slds-theme_shade">
+                                <p class="slds-text-title_caps slds-text-color_weak">This Month</p>
+                                <p class="slds-text-heading_medium slds-var-m-top_xx-small">
+                                    <lightning-formatted-number value={summary.monthDonations} format-style="currency" currency-code="INR"></lightning-formatted-number>
+                                </p>
+                            </div>
+                        </lightning-layout-item>
+                        <lightning-layout-item size="12" small-device-size="6" large-device-size="3" padding="around-small">
+                            <div class="slds-box slds-theme_shade">
+                                <p class="slds-text-title_caps slds-text-color_weak">This Year</p>
+                                <p class="slds-text-heading_medium slds-var-m-top_xx-small">
+                                    <lightning-formatted-number value={summary.yearDonations} format-style="currency" currency-code="INR"></lightning-formatted-number>
+                                </p>
+                            </div>
+                        </lightning-layout-item>
+                        <lightning-layout-item size="12" small-device-size="6" large-device-size="3" padding="around-small">
+                            <div class="slds-box slds-theme_shade">
+                                <p class="slds-text-title_caps slds-text-color_weak">Net Balance</p>
+                                <p class="slds-text-heading_medium slds-var-m-top_xx-small">
+                                    <lightning-formatted-number value={summary.netBalance} format-style="currency" currency-code="INR"></lightning-formatted-number>
+                                </p>
+                            </div>
+                        </lightning-layout-item>
+                    </lightning-layout>
+                </template>
+
+                <!-- Filters -->
+                <lightning-layout vertical-align="end" pull-to-boundary="small" class="slds-var-m-bottom_medium">
+                    <lightning-layout-item size="12" medium-device-size="4" padding="horizontal-small">
+                        <lightning-combobox label="Temple" value={templeFilter} options={templeFilterOptions} onchange={handleTempleFilterChange}></lightning-combobox>
+                    </lightning-layout-item>
+                    <lightning-layout-item size="12" medium-device-size="3" padding="horizontal-small">
+                        <lightning-input type="date" label="From Date" value={startDate} onchange={handleStartDateChange}></lightning-input>
+                    </lightning-layout-item>
+                    <lightning-layout-item size="12" medium-device-size="3" padding="horizontal-small">
+                        <lightning-input type="date" label="To Date" value={endDate} onchange={handleEndDateChange}></lightning-input>
+                    </lightning-layout-item>
+                    <lightning-layout-item size="12" medium-device-size="2" padding="horizontal-small">
+                        <lightning-button label="Apply" onclick={loadData}></lightning-button>
+                    </lightning-layout-item>
+                </lightning-layout>
+
+                <template if:true={isLoading}>
+                    <div class="slds-is-relative slds-var-p-around_large">
+                        <lightning-spinner alternative-text="Loading Donations" size="medium"></lightning-spinner>
+                    </div>
+                </template>
+
+                <template if:false={isLoading}>
+                    <template if:true={hasDonations}>
+                        <lightning-datatable
+                            key-field="id"
+                            data={donations}
+                            columns={columns}
+                            hide-checkbox-column="true"
+                            onrowaction={handleRowAction}
+                        ></lightning-datatable>
+                    </template>
+                    <template if:false={hasDonations}>
+                        <p class="slds-text-color_weak slds-var-p-vertical_medium">No donations recorded for the selected criteria.</p>
+                    </template>
+                </template>
+            </div>
+        </lightning-card>
+
+        <!-- Record Donation Modal -->
+        <template if:true={showRecordModal}>
+            <section role="dialog" tabindex="-1" aria-modal="true" class="slds-modal slds-fade-in-open slds-modal_medium">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header">
+                        <h2 class="slds-modal__title">Record Donation &amp; Generate Receipt</h2>
+                    </header>
+                    <div class="slds-modal__content slds-var-p-around_medium">
+                        <div class="slds-grid slds-wrap slds-gutters">
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12 slds-var-m-bottom_small">
+                                <lightning-combobox label="Temple" required value={form.templeId} options={templeOptions} data-field="templeId" onchange={handleFormChange}></lightning-combobox>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12 slds-var-m-bottom_small">
+                                <lightning-input type="number" step="0.01" min="1" label="Amount (INR)" required value={form.amount} data-field="amount" onchange={handleFormChange}></lightning-input>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-var-m-bottom_small">
+                                <lightning-input type="checkbox" label="Anonymous / Hundi Donation" checked={form.isAnonymous} onchange={handleAnonymousChange}></lightning-input>
+                            </div>
+                            <template if:false={form.isAnonymous}>
+                                <div class="slds-col slds-size_1-of-1 slds-var-m-bottom_small">
+                                    <lightning-combobox label="Donor (Devotee)" required value={form.devoteeId} options={devoteeOptions} data-field="devoteeId" onchange={handleFormChange}></lightning-combobox>
+                                </div>
+                            </template>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12 slds-var-m-bottom_small">
+                                <lightning-combobox label="Payment Mode" required value={form.paymentMode} options={paymentModeOptions} data-field="paymentMode" onchange={handleFormChange}></lightning-combobox>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12 slds-var-m-bottom_small">
+                                <lightning-input label="Reference # (UTR / UPI / Cheque)" value={form.referenceNumber} data-field="referenceNumber" onchange={handleFormChange}></lightning-input>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12 slds-var-m-bottom_small">
+                                <lightning-combobox label="Purpose" value={form.purpose} options={purposeOptions} data-field="purpose" onchange={handleFormChange}></lightning-combobox>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12 slds-var-m-bottom_small">
+                                <lightning-input label="Remarks" value={form.remarks} data-field="remarks" onchange={handleFormChange}></lightning-input>
+                            </div>
+                        </div>
+                    </div>
+                    <footer class="slds-modal__footer">
+                        <lightning-button label="Cancel" onclick={closeModals} class="slds-var-m-right_small"></lightning-button>
+                        <lightning-button label="Save &amp; Issue Receipt" variant="brand" onclick={handleSaveDonation} disabled={isSaving}></lightning-button>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+
+        <!-- Printable Receipt Modal -->
+        <template if:true={showReceiptModal}>
+            <section role="dialog" tabindex="-1" aria-modal="true" class="slds-modal slds-fade-in-open">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header">
+                        <h2 class="slds-modal__title">Official Donation Receipt</h2>
+                    </header>
+                    <div class="slds-modal__content slds-var-p-around_large">
+                        <template if:true={receiptData}>
+                            <div class="slds-box">
+                                <div class="slds-text-align_center slds-border_bottom slds-var-p-bottom_small slds-var-m-bottom_medium">
+                                    <p class="slds-text-title_caps slds-text-color_weak">{receiptData.peethamName}</p>
+                                    <h3 class="slds-text-heading_medium">{receiptData.templeName}</h3>
+                                    <template if:true={receiptData.templeAddress}>
+                                        <p class="slds-text-body_small slds-text-color_weak">{receiptData.templeAddress}</p>
+                                    </template>
+                                </div>
+
+                                <lightning-layout multiple-rows="true">
+                                    <lightning-layout-item size="6" class="slds-var-m-bottom_small">
+                                        <p class="slds-text-title_caps slds-text-color_weak">Receipt Number</p>
+                                        <p class="slds-text-title_bold">{receiptData.receiptNumber}</p>
+                                    </lightning-layout-item>
+                                    <lightning-layout-item size="6" class="slds-var-m-bottom_small slds-text-align_right">
+                                        <p class="slds-text-title_caps slds-text-color_weak">Date</p>
+                                        <p><lightning-formatted-date-time value={receiptData.receiptDate}></lightning-formatted-date-time></p>
+                                    </lightning-layout-item>
+                                    <lightning-layout-item size="6" class="slds-var-m-bottom_small">
+                                        <p class="slds-text-title_caps slds-text-color_weak">Received From</p>
+                                        <p class="slds-text-title_bold">{receiptData.donorName}</p>
+                                    </lightning-layout-item>
+                                    <lightning-layout-item size="6" class="slds-var-m-bottom_small slds-text-align_right">
+                                        <p class="slds-text-title_caps slds-text-color_weak">Amount</p>
+                                        <p class="slds-text-heading_small">
+                                            <lightning-formatted-number value={receiptData.amount} format-style="currency" currency-code="INR"></lightning-formatted-number>
+                                        </p>
+                                    </lightning-layout-item>
+                                    <lightning-layout-item size="6" class="slds-var-m-bottom_small">
+                                        <p class="slds-text-title_caps slds-text-color_weak">Payment Mode</p>
+                                        <p>{receiptData.paymentMode} <template if:true={receiptData.referenceNumber}>({receiptData.referenceNumber})</template></p>
+                                    </lightning-layout-item>
+                                    <lightning-layout-item size="6" class="slds-var-m-bottom_small slds-text-align_right">
+                                        <p class="slds-text-title_caps slds-text-color_weak">Purpose</p>
+                                        <p>{receiptData.purpose}</p>
+                                    </lightning-layout-item>
+                                </lightning-layout>
+
+                                <div class="slds-border_top slds-var-p-top_small slds-var-m-top_small slds-grid slds-grid_align-spread">
+                                    <span class="slds-text-body_small slds-text-color_weak">Issued By: {receiptData.issuedByName}</span>
+                                    <lightning-badge label={receiptData.status}></lightning-badge>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                    <footer class="slds-modal__footer">
+                        <lightning-button label="Close" onclick={closeModals} class="slds-var-m-right_small"></lightning-button>
+                        <lightning-button label="Download PDF" icon-name="utility:download" onclick={handleOpenPdfReceipt} class="slds-var-m-right_small"></lightning-button>
+                        <lightning-button label="Print Receipt" variant="brand" icon-name="utility:print" onclick={handlePrintReceipt}></lightning-button>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+
+        <!-- Void Receipt Modal -->
+        <template if:true={showVoidModal}>
+            <section role="dialog" tabindex="-1" aria-modal="true" class="slds-modal slds-fade-in-open">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header">
+                        <h2 class="slds-modal__title">Void Official Receipt</h2>
+                    </header>
+                    <div class="slds-modal__content slds-var-p-around_medium">
+                        <p class="slds-var-m-bottom_small">
+                            Voiding receipt <strong>{voidTarget.receiptNumber}</strong> will mark the receipt as Voided and cancel the linked donation record.
+                        </p>
+                        <lightning-textarea label="Mandatory Audit Reason" required value={voidReason} onchange={handleVoidReasonChange}></lightning-textarea>
+                    </div>
+                    <footer class="slds-modal__footer">
+                        <lightning-button label="Cancel" onclick={closeModals} class="slds-var-m-right_small"></lightning-button>
+                        <lightning-button label="Confirm Void" variant="destructive" onclick={handleConfirmVoid} disabled={isSaving}></lightning-button>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+    </div>
+</template>

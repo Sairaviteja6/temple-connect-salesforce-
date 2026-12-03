@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Role xmlns="http://soap.sforce.com/2006/04/metadata">
+    <caseAccessLevel>Edit</caseAccessLevel>
+    <contactAccessLevel>Read</contactAccessLevel>
+    <description>Temple operational staff, coordinators, accountants, and volunteers.</description>
+    <mayForecastManagerShare>false</mayForecastManagerShare>
+    <name>Temple Operations Staff</name>
+    <opportunityAccessLevel>Edit</opportunityAccessLevel>
+    <parentRole>Temple_Administrator</parentRole>
+</Role>

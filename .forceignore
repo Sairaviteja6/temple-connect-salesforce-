@@ -1,0 +1,9 @@
+package.xml
+**/.DS_Store
+**/.eslintrc.json
+**/.prettierrc
+**/.prettierignore
+**/jsconfig.json
+**/.vscode/**
+**/__tests__/**
+**/lwc/**/jest.config.js

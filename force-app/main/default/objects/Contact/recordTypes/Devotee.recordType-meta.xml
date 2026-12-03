@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<RecordType xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Devotee</fullName>
+    <active>true</active>
+    <description>Centralized Devotee profile linked to one or more Temples via Temple Membership.</description>
+    <label>Devotee</label>
+    <picklistValues>
+        <picklist>Nakshatra__c</picklist>
+        <values><fullName>Ashwini</fullName><default>false</default></values>
+        <values><fullName>Bharani</fullName><default>false</default></values>
+        <values><fullName>Krittika</fullName><default>false</default></values>
+        <values><fullName>Rohini</fullName><default>false</default></values>
+        <values><fullName>Mrigashira</fullName><default>false</default></values>
+        <values><fullName>Ardra</fullName><default>false</default></values>
+        <values><fullName>Punarvasu</fullName><default>false</default></values>
+        <values><fullName>Pushya</fullName><default>false</default></values>
+        <values><fullName>Ashlesha</fullName><default>false</default></values>
+        <values><fullName>Magha</fullName><default>false</default></values>
+        <values><fullName>Purva Phalguni</fullName><default>false</default></values>
+        <values><fullName>Uttara Phalguni</fullName><default>false</default></values>
+        <values><fullName>Hasta</fullName><default>false</default></values>
+        <values><fullName>Chitra</fullName><default>false</default></values>
+        <values><fullName>Swati</fullName><default>false</default></values>
+        <values><fullName>Vishakha</fullName><default>false</default></values>
+        <values><fullName>Anuradha</fullName><default>false</default></values>
+        <values><fullName>Jyeshtha</fullName><default>false</default></values>
+        <values><fullName>Mula</fullName><default>false</default></values>
+        <values><fullName>Purva Ashadha</fullName><default>false</default></values>
+        <values><fullName>Uttara Ashadha</fullName><default>false</default></values>
+        <values><fullName>Shravana</fullName><default>false</default></values>
+        <values><fullName>Dhanishta</fullName><default>false</default></values>
+        <values><fullName>Shatabhisha</fullName><default>false</default></values>
+        <values><fullName>Purva Bhadrapada</fullName><default>false</default></values>
+        <values><fullName>Uttara Bhadrapada</fullName><default>false</default></values>
+        <values><fullName>Revati</fullName><default>false</default></values>
+    </picklistValues>
+    <picklistValues>
+        <picklist>Preferred_Language__c</picklist>
+        <values><fullName>English</fullName><default>true</default></values>
+        <values><fullName>Hindi</fullName><default>false</default></values>
+        <values><fullName>Telugu</fullName><default>false</default></values>
+        <values><fullName>Tamil</fullName><default>false</default></values>
+        <values><fullName>Kannada</fullName><default>false</default></values>
+        <values><fullName>Malayalam</fullName><default>false</default></values>
+        <values><fullName>Marathi</fullName><default>false</default></values>
+        <values><fullName>Sanskrit</fullName><default>false</default></values>
+        <values><fullName>Other</fullName><default>false</default></values>
+    </picklistValues>
+    <picklistValues>
+        <picklist>Rashi__c</picklist>
+        <values><fullName>Mesha</fullName><default>false</default></values>
+        <values><fullName>Vrishabha</fullName><default>false</default></values>
+        <values><fullName>Mithuna</fullName><default>false</default></values>
+        <values><fullName>Karka</fullName><default>false</default></values>
+        <values><fullName>Simha</fullName><default>false</default></values>
+        <values><fullName>Kanya</fullName><default>false</default></values>
+        <values><fullName>Tula</fullName><default>false</default></values>
+        <values><fullName>Vrishchika</fullName><default>false</default></values>
+        <values><fullName>Dhanu</fullName><default>false</default></values>
+        <values><fullName>Makara</fullName><default>false</default></values>
+        <values><fullName>Kumbha</fullName><default>false</default></values>
+        <values><fullName>Meena</fullName><default>false</default></values>
+    </picklistValues>
+    <picklistValues>
+        <picklist>Registration_Source__c</picklist>
+        <values><fullName>Admin Entry</fullName><default>true</default></values>
+        <values><fullName>Walk-In</fullName><default>false</default></values>
+        <values><fullName>QR Code</fullName><default>false</default></values>
+        <values><fullName>Excel Import</fullName><default>false</default></values>
+        <values><fullName>Devotee Portal</fullName><default>false</default></values>
+    </picklistValues>
+</RecordType>

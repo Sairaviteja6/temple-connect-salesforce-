@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/soap/04/metadata">
+    <fullName>Temple__c</fullName>
+    <deleteConstraint>Restrict</deleteConstraint>
+    <label>Temple</label>
+    <referenceTo>Account</referenceTo>
+    <relationshipLabel>Inventory Items</relationshipLabel>
+    <relationshipName>Inventory_Items</relationshipName>
+    <required>true</required>
+    <trackHistory>false</trackHistory>
+    <type>Lookup</type>
+</CustomField>

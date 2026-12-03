@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Report xmlns="http://soap.sforce.com/soap/04/metadata">
+    <columns><field>CUST_NAME</field></columns>
+    <columns><field>Inventory_Item__c.Item_Code__c</field></columns>
+    <columns><field>Inventory_Item__c.Category__c</field></columns>
+    <columns><field>Inventory_Item__c.Current_Stock__c</field></columns>
+    <columns><field>Inventory_Item__c.Minimum_Stock_Level__c</field></columns>
+    <columns><field>Inventory_Item__c.Is_Low_Stock__c</field></columns>
+    <format>Summary</format>
+    <groupingsDown><dateGranularity>Day</dateGranularity><field>Inventory_Item__c.Temple__c</field><sortOrder>Asc</sortOrder></groupingsDown>
+    <name>Inventory Status by Temple</name>
+    <reportType>CustomEntity$Inventory_Item__c</reportType>
+    <scope>organization</scope>
+    <showDetails>true</showDetails>
+    <timeFrameFilter>
+        <dateColumn>CUST_CREATED_DATE</dateColumn>
+        <interval>INTERVAL_CUSTOM</interval>
+    </timeFrameFilter>
+</Report>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomTab xmlns="http://soap.sforce.com/soap/04/metadata">
+    <label>Expenses</label>
+    <lwcComponent>expenseManagement</lwcComponent>
+    <motif>Custom55: Books</motif>
+</CustomTab>

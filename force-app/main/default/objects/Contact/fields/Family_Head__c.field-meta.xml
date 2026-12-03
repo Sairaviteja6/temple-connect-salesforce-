@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Family_Head__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>Optional voluntary link to the primary family member Contact.</description>
+    <label>Family Head</label>
+    <referenceTo>Contact</referenceTo>
+    <relationshipLabel>Family Members</relationshipLabel>
+    <relationshipName>Family_Members</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

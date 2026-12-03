@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Temple_Requires_Parent_Peetham</fullName>
+    <active>true</active>
+    <description>Every Temple Account must be linked to a Parent Peetham Account.</description>
+    <errorConditionFormula>RecordType.DeveloperName = 'Temple' &amp;&amp; ISBLANK(ParentId)</errorConditionFormula>
+    <errorDisplayField>ParentId</errorDisplayField>
+    <errorMessage>A Temple must be associated with a Parent Peetham.</errorMessage>
+</ValidationRule>

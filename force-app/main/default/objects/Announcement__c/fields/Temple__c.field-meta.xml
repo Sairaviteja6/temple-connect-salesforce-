@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/soap/04/metadata">
+    <fullName>Temple__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <label>Temple</label>
+    <referenceTo>Account</referenceTo>
+    <relationshipLabel>Announcements</relationshipLabel>
+    <relationshipName>Announcements</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

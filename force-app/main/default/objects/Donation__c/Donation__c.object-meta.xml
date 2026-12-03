@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/soap/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>Tracks temple donations across Cash, UPI, Bank Transfer, Cheque, and Online modes without storing sensitive payment credentials.</description>
+    <enableActivities>true</enableActivities>
+    <enableBulkApi>true</enableBulkApi>
+    <enableHistory>true</enableHistory>
+    <enableReports>true</enableReports>
+    <enableSearch>true</enableSearch>
+    <enableSharing>true</enableSharing>
+    <enableStreamingApi>true</enableStreamingApi>
+    <label>Donation</label>
+    <nameField>
+        <displayFormat>DON-{000000}</displayFormat>
+        <label>Donation Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Donations</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

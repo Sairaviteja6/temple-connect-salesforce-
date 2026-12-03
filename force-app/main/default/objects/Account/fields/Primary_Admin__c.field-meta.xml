@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Primary_Admin__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>Primary Temple Administrator assigned to manage this Temple.</description>
+    <label>Primary Admin</label>
+    <referenceTo>User</referenceTo>
+    <relationshipName>Managed_Temples</relationshipName>
+    <required>false</required>
+    <trackFeedHistory>false</trackFeedHistory>
+    <type>Lookup</type>
+</CustomField>

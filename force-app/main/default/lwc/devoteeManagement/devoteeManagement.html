@@ -1,0 +1,321 @@
+<template>
+    <div class="slds-var-p-around_small">
+        <lightning-card title="Centralized Devotee CRM" icon-name="standard:contact">
+            <div slot="actions">
+                <template if:true={canManageDevotees}>
+                    <lightning-button
+                        label="QR / Walk-In"
+                        icon-name="utility:scan"
+                        onclick={openQrModal}
+                        class="slds-var-m-right_x-small"
+                    ></lightning-button>
+                    <lightning-button
+                        label="Import CSV"
+                        icon-name="utility:upload"
+                        onclick={openImportModal}
+                        class="slds-var-m-right_x-small"
+                    ></lightning-button>
+                    <lightning-button
+                        label="Register / Link Devotee"
+                        variant="brand"
+                        icon-name="utility:adduser"
+                        onclick={openRegisterModal}
+                    ></lightning-button>
+                </template>
+            </div>
+
+            <div class="slds-var-p-horizontal_medium slds-var-p-bottom_medium">
+                <lightning-layout vertical-align="end" pull-to-boundary="small" class="slds-var-m-bottom_medium">
+                    <lightning-layout-item size="12" medium-device-size="6" padding="horizontal-small">
+                        <lightning-input
+                            type="search"
+                            label="Search Devotees"
+                            placeholder="Search by Name, Email, Phone, or Devotee Code..."
+                            value={searchTerm}
+                            onchange={handleSearchChange}
+                        ></lightning-input>
+                    </lightning-layout-item>
+                    <lightning-layout-item size="12" medium-device-size="4" padding="horizontal-small">
+                        <lightning-combobox
+                            label="Filter by Temple"
+                            value={selectedTempleFilter}
+                            options={templeFilterOptions}
+                            onchange={handleTempleFilterChange}
+                        ></lightning-combobox>
+                    </lightning-layout-item>
+                    <lightning-layout-item size="12" medium-device-size="2" padding="horizontal-small">
+                        <lightning-button label="Search" variant="neutral" onclick={loadDevotees}></lightning-button>
+                    </lightning-layout-item>
+                </lightning-layout>
+
+                <template if:true={isLoading}>
+                    <div class="slds-is-relative slds-var-p-around_large">
+                        <lightning-spinner alternative-text="Loading Devotees" size="medium"></lightning-spinner>
+                    </div>
+                </template>
+
+                <template if:false={isLoading}>
+                    <template if:true={hasDevotees}>
+                        <lightning-datatable
+                            key-field="Id"
+                            data={devoteeRows}
+                            columns={columns}
+                            hide-checkbox-column="true"
+                            onrowaction={handleRowAction}
+                        ></lightning-datatable>
+                    </template>
+                    <template if:false={hasDevotees}>
+                        <p class="slds-text-color_weak slds-var-p-vertical_medium">
+                            No devotee records matched your search. Register a devotee or import a CSV exported from Excel.
+                        </p>
+                    </template>
+                </template>
+            </div>
+        </lightning-card>
+
+        <!-- Register / Link Devotee Modal -->
+        <template if:true={showRegisterModal}>
+            <section role="dialog" tabindex="-1" aria-modal="true" class="slds-modal slds-fade-in-open slds-modal_medium">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header">
+                        <h2 class="slds-modal__title">Register or Link Centralized Devotee</h2>
+                        <p class="slds-text-body_small slds-text-color_weak slds-var-m-top_xx-small">
+                            Existing devotees matching Email or Phone are automatically linked to the selected Temple without creating duplicate Contacts.
+                        </p>
+                    </header>
+                    <div class="slds-modal__content slds-var-p-around_medium">
+                        <div class="slds-grid slds-wrap slds-gutters">
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12 slds-var-m-bottom_small">
+                                <lightning-combobox label="Target Temple" required value={form.templeId} options={templeOptions} data-field="templeId" onchange={handleFormChange}></lightning-combobox>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12 slds-var-m-bottom_small">
+                                <lightning-combobox label="Registration Source" value={form.registrationSource} options={sourceOptions} data-field="registrationSource" onchange={handleFormChange}></lightning-combobox>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12 slds-var-m-bottom_small">
+                                <lightning-input label="First Name" value={form.firstName} data-field="firstName" onchange={handleFormChange}></lightning-input>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12 slds-var-m-bottom_small">
+                                <lightning-input label="Last Name" required value={form.lastName} data-field="lastName" onchange={handleFormChange}></lightning-input>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12 slds-var-m-bottom_small">
+                                <lightning-input type="email" label="Email" value={form.email} data-field="email" onchange={handleFormChange}></lightning-input>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12 slds-var-m-bottom_small">
+                                <lightning-input type="tel" label="Phone / Mobile" value={form.phone} data-field="phone" onchange={handleFormChange}></lightning-input>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_4-of-12 slds-var-m-bottom_small">
+                                <lightning-input label="Gotra (Voluntary)" value={form.gotra} data-field="gotra" onchange={handleFormChange}></lightning-input>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_4-of-12 slds-var-m-bottom_small">
+                                <lightning-combobox label="Nakshatra" value={form.nakshatra} options={nakshatraOptions} data-field="nakshatra" onchange={handleFormChange}></lightning-combobox>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_4-of-12 slds-var-m-bottom_small">
+                                <lightning-combobox label="Preferred Language" value={form.preferredLanguage} options={languageOptions} data-field="preferredLanguage" onchange={handleFormChange}></lightning-combobox>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-var-m-bottom_small">
+                                <lightning-textarea label="Family Details (Voluntary)" value={form.familyDetails} data-field="familyDetails" onchange={handleFormChange}></lightning-textarea>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1">
+                                <div class="slds-box slds-theme_shade">
+                                    <lightning-input type="checkbox" label="Devotee provides Communication Consent" checked={form.communicationConsent} data-field="communicationConsent" onchange={handleCheckboxChange}></lightning-input>
+                                    <template if:true={form.communicationConsent}>
+                                        <div class="slds-grid slds-gutters slds-var-m-top_x-small slds-var-p-left_medium">
+                                            <div class="slds-col">
+                                                <lightning-input type="checkbox" label="Email Opt-In" checked={form.emailOptIn} data-field="emailOptIn" onchange={handleCheckboxChange}></lightning-input>
+                                            </div>
+                                            <div class="slds-col">
+                                                <lightning-input type="checkbox" label="SMS / WhatsApp Opt-In" checked={form.smsWhatsAppOptIn} data-field="smsWhatsAppOptIn" onchange={handleCheckboxChange}></lightning-input>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <footer class="slds-modal__footer">
+                        <lightning-button label="Cancel" onclick={closeModals} class="slds-var-m-right_small"></lightning-button>
+                        <lightning-button label="Save & Link Devotee" variant="brand" onclick={handleSaveDevotee} disabled={isSaving}></lightning-button>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+
+        <!-- QR / Walk-In Kiosk Modal -->
+        <template if:true={showQrModal}>
+            <section role="dialog" tabindex="-1" aria-modal="true" class="slds-modal slds-fade-in-open slds-modal_medium">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header">
+                        <h2 class="slds-modal__title">Temple QR &amp; Walk-In Registration</h2>
+                    </header>
+                    <div class="slds-modal__content slds-var-p-around_medium">
+                        <div class="slds-grid slds-wrap slds-gutters">
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_5-of-12 slds-text-align_center">
+                                <lightning-combobox label="Select Temple" value={qrTempleId} options={templeOptions} onchange={handleQrTempleChange} class="slds-var-m-bottom_small slds-text-align_left"></lightning-combobox>
+                                <div class="slds-box">
+                                    <div class="tc-qr-matrix" aria-label="Temple QR Registration Code">
+                                        <template for:each={qrMatrixCells} for:item="cell">
+                                            <div key={cell.key} class={cell.cls}></div>
+                                        </template>
+                                    </div>
+                                    <p class="slds-text-title_bold slds-var-m-top_x-small">{qrTempleCode}</p>
+                                </div>
+                                <p class="slds-text-body_small slds-text-color_weak slds-var-m-top_x-small slds-truncate">{qrRegistrationUrl}</p>
+                                <lightning-button label="Copy Registration Link" icon-name="utility:copy" onclick={handleCopyQrLink} class="slds-var-m-top_x-small"></lightning-button>
+                            </div>
+
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_7-of-12">
+                                <h3 class="slds-text-heading_small slds-var-m-bottom_small">Instant Walk-In / QR Check-In</h3>
+                                <lightning-input label="First Name" value={qrForm.firstName} data-field="firstName" onchange={handleQrFormChange} class="slds-var-m-bottom_x-small"></lightning-input>
+                                <lightning-input label="Last Name" required value={qrForm.lastName} data-field="lastName" onchange={handleQrFormChange} class="slds-var-m-bottom_x-small"></lightning-input>
+                                <lightning-input type="email" label="Email" value={qrForm.email} data-field="email" onchange={handleQrFormChange} class="slds-var-m-bottom_x-small"></lightning-input>
+                                <lightning-input type="tel" label="Phone" value={qrForm.phone} data-field="phone" onchange={handleQrFormChange} class="slds-var-m-bottom_small"></lightning-input>
+                                <lightning-input type="checkbox" label="Devotee consents to temple updates" checked={qrForm.communicationConsent} onchange={handleQrConsentChange} class="slds-var-m-bottom_medium"></lightning-input>
+                                <lightning-button label="Complete QR Check-In" variant="brand" onclick={handleQrSubmit} disabled={isSaving}></lightning-button>
+                            </div>
+                        </div>
+                    </div>
+                    <footer class="slds-modal__footer">
+                        <lightning-button label="Close" onclick={closeModals}></lightning-button>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+
+        <!-- CSV / Excel Import Modal -->
+        <template if:true={showImportModal}>
+            <section role="dialog" tabindex="-1" aria-modal="true" class="slds-modal slds-fade-in-open slds-modal_medium">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header">
+                        <h2 class="slds-modal__title">Import Devotees from Excel (CSV)</h2>
+                    </header>
+                    <div class="slds-modal__content slds-var-p-around_medium">
+                        <lightning-layout vertical-align="end" pull-to-boundary="small" class="slds-var-m-bottom_medium">
+                            <lightning-layout-item size="12" medium-device-size="8" padding="horizontal-small">
+                                <lightning-combobox label="Target Temple" required value={importTempleId} options={templeOptions} onchange={handleImportTempleChange}></lightning-combobox>
+                            </lightning-layout-item>
+                            <lightning-layout-item size="12" medium-device-size="4" padding="horizontal-small">
+                                <lightning-button label="Download Sample CSV" icon-name="utility:download" onclick={handleDownloadTemplate}></lightning-button>
+                            </lightning-layout-item>
+                        </lightning-layout>
+
+                        <div class="slds-form-element slds-var-m-bottom_medium">
+                            <label class="slds-form-element__label">Upload CSV File (Exported from Excel, max 200 rows)</label>
+                            <div class="slds-form-element__control">
+                                <input type="file" accept=".csv" onchange={handleCsvFileChange} />
+                            </div>
+                        </div>
+
+                        <template if:true={hasImportPreview}>
+                            <p class="slds-text-title_bold slds-var-m-bottom_x-small">Preview ({importRows.length} rows ready)</p>
+                            <lightning-datatable
+                                key-field="rowKey"
+                                data={importPreviewRows}
+                                columns={previewColumns}
+                                hide-checkbox-column="true"
+                            ></lightning-datatable>
+                        </template>
+
+                        <template if:true={importResult}>
+                            <div class="slds-box slds-theme_success slds-var-m-top_medium">
+                                <p class="slds-text-title_bold">Import Completed</p>
+                                <p>
+                                    Processed: {importResult.totalProcessed} |
+                                    New Contacts: {importResult.createdContacts} |
+                                    Linked Existing: {importResult.linkedExistingContacts} |
+                                    New Memberships: {importResult.newMemberships} |
+                                    Failed: {importResult.failedRows}
+                                </p>
+                            </div>
+                        </template>
+                    </div>
+                    <footer class="slds-modal__footer">
+                        <lightning-button label="Close" onclick={closeModals} class="slds-var-m-right_small"></lightning-button>
+                        <lightning-button label="Run Deduplicated Import" variant="brand" onclick={handleRunImport} disabled={disableImportRun}></lightning-button>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+
+        <!-- Devotee 360 Profile Modal -->
+        <template if:true={showProfileModal}>
+            <section role="dialog" tabindex="-1" aria-modal="true" class="slds-modal slds-fade-in-open slds-modal_medium">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header">
+                        <h2 class="slds-modal__title">Devotee 360° Profile</h2>
+                    </header>
+                    <div class="slds-modal__content slds-var-p-around_medium">
+                        <template if:true={selectedProfile}>
+                            <div class="slds-grid slds-grid_align-spread slds-var-m-bottom_medium slds-border_bottom slds-var-p-bottom_small">
+                                <div>
+                                    <p class="slds-text-body_small slds-text-color_weak">{selectedProfile.contact.Devotee_Code__c}</p>
+                                    <h3 class="slds-text-heading_medium">{selectedProfile.contact.Name}</h3>
+                                    <p class="slds-text-body_small slds-text-color_weak">{selectedProfile.contact.Email} &middot; {profilePhoneLabel}</p>
+                                </div>
+                                <div>
+                                    <lightning-badge label={profileConsentLabel}></lightning-badge>
+                                </div>
+                            </div>
+
+                            <lightning-layout multiple-rows="true" class="slds-var-m-bottom_medium">
+                                <lightning-layout-item size="6" medium-device-size="3">
+                                    <p class="slds-text-title_caps slds-text-color_weak">Gotra</p>
+                                    <p class="slds-text-body_regular">{profileGotra}</p>
+                                </lightning-layout-item>
+                                <lightning-layout-item size="6" medium-device-size="3">
+                                    <p class="slds-text-title_caps slds-text-color_weak">Nakshatra</p>
+                                    <p class="slds-text-body_regular">{profileNakshatra}</p>
+                                </lightning-layout-item>
+                                <lightning-layout-item size="6" medium-device-size="3">
+                                    <p class="slds-text-title_caps slds-text-color_weak">Rashi</p>
+                                    <p class="slds-text-body_regular">{profileRashi}</p>
+                                </lightning-layout-item>
+                                <lightning-layout-item size="6" medium-device-size="3">
+                                    <p class="slds-text-title_caps slds-text-color_weak">Language</p>
+                                    <p class="slds-text-body_regular">{selectedProfile.contact.Preferred_Language__c}</p>
+                                </lightning-layout-item>
+                            </lightning-layout>
+
+                            <lightning-tabset>
+                                <lightning-tab label="Connected Temples">
+                                    <lightning-datatable
+                                        key-field="Id"
+                                        data={profileMemberships}
+                                        columns={membershipColumns}
+                                        column-widths-mode="auto"
+                                        hide-checkbox-column="true"
+                                    ></lightning-datatable>
+                                </lightning-tab>
+                                <lightning-tab label="Donation History">
+                                    <lightning-datatable
+                                        key-field="Id"
+                                        data={profileDonations}
+                                        columns={donationHistoryColumns}
+                                        column-widths-mode="auto"
+                                        hide-checkbox-column="true"
+                                    ></lightning-datatable>
+                                </lightning-tab>
+                                <lightning-tab label="Seva History">
+                                    <lightning-datatable
+                                        key-field="Id"
+                                        data={profileSevas}
+                                        columns={sevaHistoryColumns}
+                                        column-widths-mode="auto"
+                                        hide-checkbox-column="true"
+                                    ></lightning-datatable>
+                                </lightning-tab>
+                            </lightning-tabset>
+                        </template>
+                    </div>
+                    <footer class="slds-modal__footer">
+                        <lightning-button label="Open Contact Record" onclick={handleOpenContactRecord} class="slds-var-m-right_small"></lightning-button>
+                        <lightning-button label="Close" variant="brand" onclick={closeModals}></lightning-button>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+    </div>
+</template>

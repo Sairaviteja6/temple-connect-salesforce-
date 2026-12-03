@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Registration_Source__c</fullName>
+    <label>Registration Source</label>
+    <required>false</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>Admin Entry</fullName><default>true</default><label>Admin Entry</label></value>
+            <value><fullName>Walk-In</fullName><default>false</default><label>Walk-In</label></value>
+            <value><fullName>QR Code</fullName><default>false</default><label>QR Code</label></value>
+            <value><fullName>Excel Import</fullName><default>false</default><label>Excel Import</label></value>
+            <value><fullName>Devotee Portal</fullName><default>false</default><label>Devotee Portal</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

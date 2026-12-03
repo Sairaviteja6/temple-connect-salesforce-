@@ -1,0 +1,189 @@
+<template>
+    <div class="slds-var-p-around_small">
+        <lightning-card title="Multi-Organization &amp; Temple Registry" icon-name="standard:account">
+            <div slot="actions">
+                <template if:true={canManageTemples}>
+                    <lightning-button
+                        label="New Parent Organization"
+                        onclick={openOrgModal}
+                        class="slds-var-m-right_x-small"
+                    ></lightning-button>
+                    <lightning-button
+                        label="New Temple / Branch"
+                        variant="brand"
+                        icon-name="utility:add"
+                        onclick={openCreateModal}
+                    ></lightning-button>
+                </template>
+            </div>
+
+            <div class="slds-var-p-horizontal_medium slds-var-p-bottom_medium">
+                <lightning-layout vertical-align="end" pull-to-boundary="small" class="slds-var-m-bottom_medium">
+                    <lightning-layout-item size="12" medium-device-size="6" padding="horizontal-small">
+                        <lightning-input
+                            type="search"
+                            label="Search Temples &amp; Branches"
+                            placeholder="Filter by name, code, parent org, deity, city, or state..."
+                            value={searchTerm}
+                            onchange={handleSearchChange}
+                        ></lightning-input>
+                    </lightning-layout-item>
+                    <lightning-layout-item size="12" medium-device-size="3" padding="horizontal-small">
+                        <lightning-combobox
+                            label="Operational Status"
+                            value={statusFilter}
+                            options={statusFilterOptions}
+                            onchange={handleStatusFilterChange}
+                        ></lightning-combobox>
+                    </lightning-layout-item>
+                </lightning-layout>
+
+                <template if:true={isLoading}>
+                    <div class="slds-is-relative slds-var-p-around_large">
+                        <lightning-spinner alternative-text="Loading Registry" size="medium"></lightning-spinner>
+                    </div>
+                </template>
+
+                <template if:false={isLoading}>
+                    <lightning-tabset>
+                        <lightning-tab label="Temples &amp; Branches">
+                            <template if:true={hasFilteredTemples}>
+                                <lightning-datatable
+                                    key-field="id"
+                                    data={filteredTemples}
+                                    columns={columns}
+                                    column-widths-mode="auto"
+                                    hide-checkbox-column="true"
+                                    onrowaction={handleRowAction}
+                                ></lightning-datatable>
+                            </template>
+                            <template if:false={hasFilteredTemples}>
+                                <p class="slds-text-color_weak slds-var-p-vertical_medium">No temples match the current filters.</p>
+                            </template>
+                        </lightning-tab>
+                        <lightning-tab label="Parent Organizations (Peethams / Endowment Boards)">
+                            <lightning-datatable
+                                key-field="Id"
+                                data={parentOrgRows}
+                                columns={orgColumns}
+                                column-widths-mode="auto"
+                                hide-checkbox-column="true"
+                                onrowaction={handleOrgRowAction}
+                            ></lightning-datatable>
+                        </lightning-tab>
+                    </lightning-tabset>
+                </template>
+            </div>
+        </lightning-card>
+
+        <!-- New Parent Organization Modal -->
+        <template if:true={showOrgModal}>
+            <section role="dialog" tabindex="-1" aria-modal="true" class="slds-modal slds-fade-in-open">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header">
+                        <h2 class="slds-modal__title">Register Parent Organization</h2>
+                    </header>
+                    <div class="slds-modal__content slds-var-p-around_medium">
+                        <lightning-input label="Organization Name" required value={newOrg.name} data-field="name" onchange={handleOrgFieldChange} class="slds-var-m-bottom_small"></lightning-input>
+                        <lightning-input label="Code" required placeholder="e.g., SRINGERI-PEETHAM" value={newOrg.orgCode} data-field="orgCode" onchange={handleOrgFieldChange} class="slds-var-m-bottom_small"></lightning-input>
+                        <lightning-combobox label="Organization Type" required value={newOrg.organizationType} options={orgTypeOptions} data-field="organizationType" onchange={handleOrgFieldChange} class="slds-var-m-bottom_small"></lightning-combobox>
+                        <lightning-input label="Headquarters City" value={newOrg.city} data-field="city" onchange={handleOrgFieldChange} class="slds-var-m-bottom_small"></lightning-input>
+                        <lightning-input label="State" value={newOrg.state} data-field="state" onchange={handleOrgFieldChange} class="slds-var-m-bottom_small"></lightning-input>
+                        <lightning-input label="Published Scale Note" value={newOrg.publishedScaleNote} data-field="publishedScaleNote" onchange={handleOrgFieldChange} class="slds-var-m-bottom_small"></lightning-input>
+                        <lightning-input type="url" label="Official Source URL" value={newOrg.sourceUrl} data-field="sourceUrl" onchange={handleOrgFieldChange}></lightning-input>
+                    </div>
+                    <footer class="slds-modal__footer">
+                        <lightning-button label="Cancel" onclick={closeModals} class="slds-var-m-right_small"></lightning-button>
+                        <lightning-button label="Register Organization" variant="brand" onclick={handleCreateOrg} disabled={isSaving}></lightning-button>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+
+        <!-- Create Temple / Branch Modal -->
+        <template if:true={showCreateModal}>
+            <section role="dialog" tabindex="-1" aria-modal="true" class="slds-modal slds-fade-in-open">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header">
+                        <h2 class="slds-modal__title">New Temple / Branch</h2>
+                    </header>
+                    <div class="slds-modal__content slds-var-p-around_medium">
+                        <div class="slds-grid slds-wrap slds-gutters">
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_8-of-12 slds-var-m-bottom_small">
+                                <lightning-input label="Temple / Branch Name" required value={newTemple.name} data-field="name" onchange={handleCreateFieldChange}></lightning-input>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_4-of-12 slds-var-m-bottom_small">
+                                <lightning-input label="Code" required value={newTemple.templeCode} data-field="templeCode" onchange={handleCreateFieldChange}></lightning-input>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12 slds-var-m-bottom_small">
+                                <lightning-combobox label="Parent Organization" required value={newTemple.parentPeethamId} options={peethamOptions} data-field="parentPeethamId" onchange={handleCreateFieldChange}></lightning-combobox>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12 slds-var-m-bottom_small">
+                                <lightning-combobox label="Relationship Type" value={newTemple.relationshipType} options={relationshipOptions} data-field="relationshipType" onchange={handleCreateFieldChange}></lightning-combobox>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12 slds-var-m-bottom_small">
+                                <lightning-combobox label="Operational Status" value={newTemple.operationalStatus} options={statusOptions} data-field="operationalStatus" onchange={handleCreateFieldChange}></lightning-combobox>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12 slds-var-m-bottom_small">
+                                <lightning-combobox label="Verification Status" value={newTemple.verificationStatus} options={verificationOptions} data-field="verificationStatus" onchange={handleCreateFieldChange}></lightning-combobox>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12 slds-var-m-bottom_small">
+                                <lightning-input label="City" value={newTemple.city} data-field="city" onchange={handleCreateFieldChange}></lightning-input>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12 slds-var-m-bottom_small">
+                                <lightning-input label="State" value={newTemple.state} data-field="state" onchange={handleCreateFieldChange}></lightning-input>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12 slds-var-m-bottom_small">
+                                <lightning-input label="Presiding Deity" value={newTemple.presidingDeity} data-field="presidingDeity" onchange={handleCreateFieldChange}></lightning-input>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12 slds-var-m-bottom_small">
+                                <lightning-combobox label="Primary Admin" value={newTemple.primaryAdminId} options={userOptions} data-field="primaryAdminId" onchange={handleCreateFieldChange}></lightning-combobox>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1">
+                                <lightning-input type="url" label="Official Source URL" value={newTemple.sourceUrl} data-field="sourceUrl" onchange={handleCreateFieldChange}></lightning-input>
+                            </div>
+                        </div>
+                    </div>
+                    <footer class="slds-modal__footer">
+                        <lightning-button label="Cancel" onclick={closeModals} class="slds-var-m-right_small"></lightning-button>
+                        <lightning-button label="Save" variant="brand" onclick={handleCreateTemple} disabled={isSaving}></lightning-button>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+
+        <!-- Edit Temple Modal -->
+        <template if:true={showEditModal}>
+            <section role="dialog" tabindex="-1" aria-modal="true" class="slds-modal slds-fade-in-open">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header">
+                        <h2 class="slds-modal__title">Edit {editTemple.name}</h2>
+                    </header>
+                    <div class="slds-modal__content slds-var-p-around_medium">
+                        <div class="slds-grid slds-wrap slds-gutters">
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12 slds-var-m-bottom_small">
+                                <lightning-combobox label="Operational Status" value={editTemple.operationalStatus} options={statusOptions} data-field="operationalStatus" onchange={handleEditFieldChange}></lightning-combobox>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12 slds-var-m-bottom_small">
+                                <lightning-combobox label="Primary Temple Admin" value={editTemple.primaryAdminId} options={userOptions} data-field="primaryAdminId" onchange={handleEditFieldChange}></lightning-combobox>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-var-m-bottom_small">
+                                <lightning-input label="Presiding Deity" value={editTemple.presidingDeity} data-field="presidingDeity" onchange={handleEditFieldChange}></lightning-input>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1">
+                                <lightning-input label="Daily Darshan Timings" value={editTemple.dailyDarshanTimings} data-field="dailyDarshanTimings" onchange={handleEditFieldChange}></lightning-input>
+                            </div>
+                        </div>
+                    </div>
+                    <footer class="slds-modal__footer">
+                        <lightning-button label="Cancel" onclick={closeModals} class="slds-var-m-right_small"></lightning-button>
+                        <lightning-button label="Save" variant="brand" onclick={handleUpdateTemple} disabled={isSaving}></lightning-button>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+    </div>
+</template>

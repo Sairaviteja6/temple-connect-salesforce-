@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Report xmlns="http://soap.sforce.com/soap/04/metadata">
+    <columns><field>CUST_NAME</field></columns>
+    <columns><field>Seva_Booking__c.Seva__c</field></columns>
+    <columns><field>Seva_Booking__c.Devotee__c</field></columns>
+    <columns><field>Seva_Booking__c.Booking_Date__c</field></columns>
+    <columns><field>Seva_Booking__c.Slot_Time__c</field></columns>
+    <columns><aggregateTypes>Sum</aggregateTypes><field>Seva_Booking__c.Total_Amount__c</field></columns>
+    <columns><field>Seva_Booking__c.Status__c</field></columns>
+    <format>Summary</format>
+    <groupingsDown><dateGranularity>Day</dateGranularity><field>Seva_Booking__c.Temple__c</field><sortOrder>Asc</sortOrder></groupingsDown>
+    <name>Seva Bookings by Temple</name>
+    <reportType>CustomEntity$Seva_Booking__c</reportType>
+    <scope>organization</scope>
+    <showDetails>true</showDetails>
+    <timeFrameFilter>
+        <dateColumn>Seva_Booking__c.Booking_Date__c</dateColumn>
+        <interval>INTERVAL_CUSTOM</interval>
+    </timeFrameFilter>
+</Report>

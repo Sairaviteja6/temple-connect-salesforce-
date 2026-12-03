@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ReportFolder xmlns="http://soap.sforce.com/soap/04/metadata">
+    <accessType>Public</accessType>
+    <name>Temple Connect Reports</name>
+    <publicFolderAccess>ReadWrite</publicFolderAccess>
+</ReportFolder>

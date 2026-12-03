@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/soap/04/metadata">
+    <fullName>Relationship_Type__c</fullName>
+    <description>Classifies how a temple or branch relates to its parent organization.</description>
+    <label>Relationship Type</label>
+    <required>false</required>
+    <trackFeedHistory>false</trackFeedHistory>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>Headquarters</fullName><default>false</default><label>Headquarters</label></value>
+            <value><fullName>Managed</fullName><default>true</default><label>Managed</label></value>
+            <value><fullName>Affiliated</fullName><default>false</default><label>Affiliated</label></value>
+            <value><fullName>Supported</fullName><default>false</default><label>Supported</label></value>
+            <value><fullName>Branch / Centre</fullName><default>false</default><label>Branch / Centre</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

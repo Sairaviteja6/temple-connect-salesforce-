@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/soap/04/metadata">
+    <fullName>Transaction_Type__c</fullName>
+    <label>Transaction Type</label>
+    <required>true</required>
+    <trackHistory>true</trackHistory>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>Opening</fullName><default>false</default><label>Opening</label></value>
+            <value><fullName>Purchase / Received</fullName><default>true</default><label>Purchase / Received</label></value>
+            <value><fullName>Issued / Consumed</fullName><default>false</default><label>Issued / Consumed</label></value>
+            <value><fullName>Adjustment</fullName><default>false</default><label>Adjustment</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

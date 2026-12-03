@@ -1,0 +1,259 @@
+<template>
+    <div class="slds-var-p-around_small">
+        <div class="slds-page-header slds-var-m-bottom_medium">
+            <div class="slds-page-header__row">
+                <div class="slds-page-header__col-title">
+                    <div class="slds-media">
+                        <div class="slds-media__figure">
+                            <lightning-icon icon-name="standard:portal" size="medium"></lightning-icon>
+                        </div>
+                        <div class="slds-media__body">
+                            <div class="slds-page-header__name">
+                                <div class="slds-page-header__name-title">
+                                    <h1><span class="slds-page-header__title">Devotee Self-Service Portal</span></h1>
+                                </div>
+                            </div>
+                            <p class="slds-page-header__name-meta">
+                                Select a Temple, sign in or register, book Sevas, register for Festivals, and view Receipts
+                            </p>
+                        </div>
+                    </div>
+                </div>
+                <template if:true={activeDevoteeId}>
+                    <div class="slds-page-header__col-actions">
+                        <lightning-badge label={signedInLabel}></lightning-badge>
+                        <lightning-button label="Switch Devotee" onclick={handleSignOut} class="slds-var-m-left_x-small"></lightning-button>
+                    </div>
+                </template>
+            </div>
+        </div>
+
+        <lightning-layout multiple-rows="true" pull-to-boundary="small">
+            <!-- Left: Temple Selector & Announcements -->
+            <lightning-layout-item size="12" large-device-size="4" padding="around-small">
+                <lightning-card title="1. Select Organization &amp; Temple" icon-name="standard:account" class="slds-var-m-bottom_medium">
+                    <div class="slds-var-p-around_medium">
+                        <lightning-combobox
+                            label="Parent Organization"
+                            value={selectedOrgId}
+                            options={organizationOptions}
+                            onchange={handleOrgChange}
+                            class="slds-var-m-bottom_small"
+                        ></lightning-combobox>
+                        <lightning-combobox
+                            label="Temple / Branch"
+                            value={selectedTempleId}
+                            options={templeOptions}
+                            onchange={handleTempleChange}
+                            class="slds-var-m-bottom_small"
+                        ></lightning-combobox>
+                        <template if:true={selectedTemple}>
+                            <p class="slds-text-body_small"><strong>Organization:</strong> {selectedTempleOrgName}</p>
+                            <p class="slds-text-body_small"><strong>Deity:</strong> {selectedTemple.Presiding_Deity__c}</p>
+                            <p class="slds-text-body_small"><strong>Darshan:</strong> {selectedTemple.Daily_Darshan_Timings__c}</p>
+                            <p class="slds-text-body_small"><strong>Location:</strong> {selectedTempleLocation}</p>
+                        </template>
+                    </div>
+                </lightning-card>
+
+                <lightning-card title="Temple Announcements" icon-name="standard:announcement">
+                    <div class="slds-var-p-around_medium">
+                        <template if:true={hasAnnouncements}>
+                            <template for:each={catalog.announcements} for:item="a">
+                                <div key={a.Id} class="slds-box slds-theme_shade slds-var-m-bottom_x-small">
+                                    <p class="slds-text-title_bold">{a.Name}</p>
+                                    <p class="slds-text-body_small slds-text-color_weak">{a.Category__c}</p>
+                                    <p class="slds-text-body_small slds-var-m-top_xx-small">{a.Message_Body__c}</p>
+                                </div>
+                            </template>
+                        </template>
+                        <template if:false={hasAnnouncements}>
+                            <p class="slds-text-color_weak">No active announcements.</p>
+                        </template>
+                    </div>
+                </lightning-card>
+            </lightning-layout-item>
+
+            <!-- Right: Sign-In, Sevas, Events, My History -->
+            <lightning-layout-item size="12" large-device-size="8" padding="around-small">
+                <lightning-card>
+                    <div class="slds-var-p-horizontal_medium slds-var-p-bottom_medium">
+                        <lightning-tabset>
+                            <lightning-tab label="2. Devotee Sign-In / Register">
+                                <div class="slds-grid slds-wrap slds-gutters">
+                                    <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12 slds-var-m-bottom_small">
+                                        <lightning-input label="First Name" value={authForm.firstName} data-field="firstName" onchange={handleAuthChange}></lightning-input>
+                                    </div>
+                                    <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12 slds-var-m-bottom_small">
+                                        <lightning-input label="Last Name" required value={authForm.lastName} data-field="lastName" onchange={handleAuthChange}></lightning-input>
+                                    </div>
+                                    <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12 slds-var-m-bottom_small">
+                                        <lightning-input type="email" label="Email" value={authForm.email} data-field="email" onchange={handleAuthChange}></lightning-input>
+                                    </div>
+                                    <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12 slds-var-m-bottom_small">
+                                        <lightning-input type="tel" label="Phone" value={authForm.phone} data-field="phone" onchange={handleAuthChange}></lightning-input>
+                                    </div>
+                                    <div class="slds-col slds-size_1-of-1 slds-var-m-bottom_medium">
+                                        <lightning-input type="checkbox" label="Receive temple updates &amp; receipts" checked={authForm.communicationConsent} onchange={handleConsentChange}></lightning-input>
+                                    </div>
+                                    <div class="slds-col slds-size_1-of-1">
+                                        <lightning-button label="Continue as Devotee" variant="brand" onclick={handlePortalSignIn} disabled={isBusy}></lightning-button>
+                                    </div>
+                                </div>
+                            </lightning-tab>
+
+                            <lightning-tab label="3. Available Sevas">
+                                <template if:true={hasSevas}>
+                                    <lightning-datatable
+                                        key-field="Id"
+                                        data={catalog.sevas}
+                                        columns={sevaColumns}
+                                        column-widths-mode="auto"
+                                        hide-checkbox-column="true"
+                                        onrowaction={handleBookSevaAction}
+                                    ></lightning-datatable>
+                                </template>
+                                <template if:false={hasSevas}>
+                                    <p class="slds-text-color_weak slds-var-p-vertical_medium">No active Sevas listed for this Temple.</p>
+                                </template>
+                            </lightning-tab>
+
+                            <lightning-tab label="4. Upcoming Events">
+                                <template if:true={hasEvents}>
+                                    <lightning-datatable
+                                        key-field="Id"
+                                        data={catalog.events}
+                                        columns={eventColumns}
+                                        column-widths-mode="auto"
+                                        hide-checkbox-column="true"
+                                        onrowaction={handleRegisterEventAction}
+                                    ></lightning-datatable>
+                                </template>
+                                <template if:false={hasEvents}>
+                                    <p class="slds-text-color_weak slds-var-p-vertical_medium">No published events for this Temple.</p>
+                                </template>
+                            </lightning-tab>
+
+                            <lightning-tab label="5. Make Offering">
+                                <div class="slds-grid slds-wrap slds-gutters">
+                                    <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12 slds-var-m-bottom_small">
+                                        <lightning-input type="number" step="1" min="1" label="Offering Amount (INR)" required value={offeringForm.amount} data-field="amount" onchange={handleOfferingChange}></lightning-input>
+                                    </div>
+                                    <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12 slds-var-m-bottom_small">
+                                        <lightning-combobox label="Payment Mode" required value={offeringForm.paymentMode} options={paymentModeOptions} data-field="paymentMode" onchange={handleOfferingChange}></lightning-combobox>
+                                    </div>
+                                    <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12 slds-var-m-bottom_small">
+                                        <lightning-combobox label="Offering Purpose" required value={offeringForm.purpose} options={purposeOptions} data-field="purpose" onchange={handleOfferingChange}></lightning-combobox>
+                                    </div>
+                                    <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12 slds-var-m-bottom_small">
+                                        <lightning-input label="Transaction / UPI Reference" value={offeringForm.referenceNumber} data-field="referenceNumber" onchange={handleOfferingChange}></lightning-input>
+                                    </div>
+                                    <div class="slds-col slds-size_1-of-1 slds-var-m-bottom_medium">
+                                        <lightning-input label="Sankalpam / Remarks" value={offeringForm.remarks} data-field="remarks" onchange={handleOfferingChange}></lightning-input>
+                                    </div>
+                                    <div class="slds-col slds-size_1-of-1">
+                                        <lightning-button label="Submit Offering &amp; Issue Receipt" variant="brand" onclick={handleSubmitOffering} disabled={isBusy}></lightning-button>
+                                    </div>
+                                </div>
+                            </lightning-tab>
+
+                            <lightning-tab label="6. My Bookings &amp; Receipts">
+                                <template if:true={history}>
+                                    <h3 class="slds-text-heading_small slds-var-m-bottom_x-small">My Seva Bookings</h3>
+                                    <lightning-datatable key-field="Id" data={historySevas} columns={mySevaColumns} column-widths-mode="auto" hide-checkbox-column="true" class="slds-var-m-bottom_medium"></lightning-datatable>
+
+                                    <h3 class="slds-text-heading_small slds-var-m-top_medium slds-var-m-bottom_x-small">My Donation Receipts</h3>
+                                    <lightning-datatable
+                                        key-field="Id"
+                                        data={historyReceipts}
+                                        columns={myReceiptColumns}
+                                        column-widths-mode="auto"
+                                        hide-checkbox-column="true"
+                                        onrowaction={handleReceiptAction}
+                                    ></lightning-datatable>
+                                </template>
+                                <template if:false={history}>
+                                    <p class="slds-text-color_weak slds-var-p-vertical_medium">Sign in on the first tab to view your bookings and receipts.</p>
+                                </template>
+                            </lightning-tab>
+                        </lightning-tabset>
+                    </div>
+                </lightning-card>
+            </lightning-layout-item>
+        </lightning-layout>
+
+        <!-- Book Seva Modal -->
+        <template if:true={showSevaModal}>
+            <section role="dialog" tabindex="-1" aria-modal="true" class="slds-modal slds-fade-in-open">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header">
+                        <h2 class="slds-modal__title">Book Seva: {sevaForm.sevaName}</h2>
+                    </header>
+                    <div class="slds-modal__content slds-var-p-around_medium">
+                        <lightning-input type="date" label="Preferred Date" required value={sevaForm.bookingDate} data-field="bookingDate" onchange={handleSevaFormChange} class="slds-var-m-bottom_small"></lightning-input>
+                        <lightning-combobox label="Slot Time" required value={sevaForm.slotTime} options={slotOptions} data-field="slotTime" onchange={handleSevaFormChange} class="slds-var-m-bottom_small"></lightning-combobox>
+                        <lightning-input type="number" min="1" max="10" label="Quantity" required value={sevaForm.quantity} data-field="quantity" onchange={handleSevaFormChange} class="slds-var-m-bottom_small"></lightning-input>
+                        <lightning-textarea label="Sankalpam / Gotra Notes" value={sevaForm.sankalpamNotes} data-field="sankalpamNotes" onchange={handleSevaFormChange}></lightning-textarea>
+                    </div>
+                    <footer class="slds-modal__footer">
+                        <lightning-button label="Cancel" onclick={closePortalModals} class="slds-var-m-right_small"></lightning-button>
+                        <lightning-button label="Confirm Seva Booking" variant="brand" onclick={confirmSevaBooking} disabled={isBusy}></lightning-button>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+
+        <!-- Register Event Modal -->
+        <template if:true={showEventModal}>
+            <section role="dialog" tabindex="-1" aria-modal="true" class="slds-modal slds-fade-in-open">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header">
+                        <h2 class="slds-modal__title">Register for Event: {eventForm.eventName}</h2>
+                    </header>
+                    <div class="slds-modal__content slds-var-p-around_medium">
+                        <lightning-input type="number" min="1" max="20" label="Number of Attendees" required value={eventForm.attendeeCount} data-field="attendeeCount" onchange={handleEventFormChange}></lightning-input>
+                    </div>
+                    <footer class="slds-modal__footer">
+                        <lightning-button label="Cancel" onclick={closePortalModals} class="slds-var-m-right_small"></lightning-button>
+                        <lightning-button label="Confirm Registration" variant="brand" onclick={confirmEventRegistration} disabled={isBusy}></lightning-button>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+
+        <!-- Printable Receipt Preview Modal -->
+        <template if:true={showReceiptModal}>
+            <section role="dialog" tabindex="-1" aria-modal="true" class="slds-modal slds-fade-in-open">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header">
+                        <h2 class="slds-modal__title">Official Donation Receipt</h2>
+                    </header>
+                    <div class="slds-modal__content slds-var-p-around_medium">
+                        <template if:true={activeReceipt}>
+                            <div class="slds-box slds-theme_shade">
+                                <p class="slds-text-heading_small">{activeReceipt.templeName}</p>
+                                <p class="slds-text-body_small slds-text-color_weak">{activeReceipt.peethamName}</p>
+                                <hr class="slds-var-m-vertical_small" />
+                                <p><strong>Receipt #:</strong> {activeReceipt.receiptNumber}</p>
+                                <p><strong>Donor:</strong> {activeReceipt.donorName}</p>
+                                <p><strong>Date:</strong> <lightning-formatted-date-time value={activeReceipt.receiptDate}></lightning-formatted-date-time></p>
+                                <p><strong>Amount:</strong> <lightning-formatted-number value={activeReceipt.amount} format-style="currency" currency-code="INR"></lightning-formatted-number></p>
+                                <p><strong>Purpose:</strong> {activeReceipt.purpose}</p>
+                                <p><strong>Payment Mode:</strong> {activeReceipt.paymentMode}</p>
+                                <p><strong>Status:</strong> {activeReceipt.status}</p>
+                            </div>
+                        </template>
+                    </div>
+                    <footer class="slds-modal__footer">
+                        <lightning-button label="Download PDF" icon-name="utility:download" onclick={handleOpenPdfReceipt} class="slds-var-m-right_small"></lightning-button>
+                        <lightning-button label="Print" icon-name="utility:print" onclick={handlePrintReceipt} class="slds-var-m-right_small"></lightning-button>
+                        <lightning-button label="Close" variant="brand" onclick={closeReceiptModal}></lightning-button>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+    </div>
+</template>
