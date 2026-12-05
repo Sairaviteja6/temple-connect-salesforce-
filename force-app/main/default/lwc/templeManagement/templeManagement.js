@@ -33,23 +33,13 @@ const REL_OPTIONS = ['Managed', 'Affiliated', 'Supported', 'Branch / Centre', 'H
 const REL_JUNCTION_OPTIONS = ['Managed', 'Affiliated', 'Supported', 'Branch / Centre', 'Historically Associated'].map((v) => ({ label: v, value: v }));
 const VERIF_OPTIONS = ['Verified', 'Unverified', 'Pending Verification'].map((v) => ({ label: v, value: v }));
 
-const COLUMNS = [
+const BASE_COLUMNS = [
     { label: 'Code', fieldName: 'templeCode' },
     { label: 'Temple / Branch', fieldName: 'name' },
     { label: 'Parent Organization', fieldName: 'parentPeethamName' },
     { label: 'Relationship', fieldName: 'relationshipType' },
     { label: 'Location', fieldName: 'locationLabel' },
-    { label: 'Verification', fieldName: 'verificationStatus' },
-    {
-        type: 'action',
-        typeAttributes: {
-            rowActions: [
-                { label: 'Provision Employee', name: 'provision' },
-                { label: 'View Record', name: 'view' },
-                { label: 'Edit Details', name: 'edit' }
-            ]
-        }
-    }
+    { label: 'Verification', fieldName: 'verificationStatus' }
 ];
 
 const ORG_COLUMNS = [
@@ -63,7 +53,6 @@ const ORG_COLUMNS = [
 ];
 
 export default class TempleManagement extends NavigationMixin(LightningElement) {
-    columns = COLUMNS;
     orgColumns = ORG_COLUMNS;
     temples = [];
     peethams = [];
@@ -136,6 +125,23 @@ export default class TempleManagement extends NavigationMixin(LightningElement) 
 
     get canManageTemples() {
         return Boolean(this.userContext?.canManageTemples);
+    }
+    get canProvisionEmployees() {
+        return Boolean(!this.userContext?.canManageTemples && this.userContext?.canManageDevotees && this.userContext?.canManageFinancials);
+    }
+    get columns() {
+        const actions = [];
+        if (this.canProvisionEmployees) {
+            actions.push({ label: 'Provision Employee', name: 'provision' });
+        }
+        actions.push({ label: 'View Record', name: 'view' });
+        if (this.canManageTemples) {
+            actions.push({ label: 'Edit Details', name: 'edit' });
+        }
+        return [
+            ...BASE_COLUMNS,
+            { type: 'action', typeAttributes: { rowActions: actions } }
+        ];
     }
     get statusOptions() {
         return STATUS_OPTIONS;

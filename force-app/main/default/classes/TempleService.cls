@@ -363,7 +363,7 @@ public with sharing class TempleService {
         Id userId,
         List<String> permissionSetNames
     ) {
-        assertAdministerTemple(templeId);
+        assertProvisionEmployee(templeId);
         return TempleSharingService.assignEmployeeToTempleGroup(templeId, userId, permissionSetNames);
     }
 
@@ -372,8 +372,20 @@ public with sharing class TempleService {
      */
     @AuraEnabled
     public static Boolean syncAndVerifyTempleAccess(Id templeId, Id userId) {
-        assertAdministerTemple(templeId);
+        assertProvisionEmployee(templeId);
         return TempleSharingService.syncAndVerifyTempleShares(templeId, userId);
+    }
+
+    private static void assertProvisionEmployee(Id templeId) {
+        if (templeId == null) {
+            throw new AuraHandledException('Temple ID is required.');
+        }
+        // Only Temple Admins (never Peetham Admins) can provision operational employees within their assigned Temple.
+        if (FeatureManagement.checkPermission('TC_Manage_Devotees') && FeatureManagement.checkPermission('TC_Manage_Financials')) {
+            TempleSharingService.assertTempleAccess(templeId);
+            return;
+        }
+        throw new AuraHandledException('Only a Temple Administrator can provision employees for an assigned Temple.');
     }
 
     private static void assertAdministerTemple(Id templeId) {

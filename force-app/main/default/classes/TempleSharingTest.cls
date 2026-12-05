@@ -35,6 +35,7 @@ private class TempleSharingTest {
         User peethamFinance;
         User templeAAdmin;
         User templeBAdmin;
+        User templeCAdmin;
         User templeCEmployee;
         User staffUser;
 
@@ -48,6 +49,7 @@ private class TempleSharingTest {
             peethamFinance = createRoleUserWithProfile('pf', 'TC_Peetham_Finance_Admin', peethamFinRoleId, 'Minimum Access - Salesforce');
             templeAAdmin = createRoleUser('ta', 'TC_Temple_Admin', templeAdminRoleId);
             templeBAdmin = createRoleUser('tb', 'TC_Temple_Admin', templeAdminRoleId);
+            templeCAdmin = createRoleUser('tcadm', 'TC_Temple_Admin', templeAdminRoleId);
             templeCEmployee = createRoleUser('tc', null, staffRoleId);
             staffUser = createRoleUser('stf', 'TC_Temple_Staff_Volunteer', staffRoleId);
         }
@@ -69,14 +71,18 @@ private class TempleSharingTest {
 
             Account templeA = TempleService.createTemple('Isolated Temple A', 'TPL-ISO-A', peetham.Id, 'Shiva', 'Active', null, null, templeAAdmin.Id);
             Account templeB = TempleService.createTemple('Isolated Temple B', 'TPL-ISO-B', peetham.Id, 'Devi', 'Active', null, null, templeBAdmin.Id);
-            // Dynamically added 3rd Temple without Primary_Admin__c initially, provisioned via group + multi-PS!
-            Account templeC = TempleService.createTemple('Dynamic Temple C', 'TPL-ISO-C', peetham.Id, 'Rama', 'Active', null, null, null);
+            Account templeC = TempleService.createTemple('Dynamic Temple C', 'TPL-ISO-C', peetham.Id, 'Rama', 'Active', null, null, templeCAdmin.Id);
             templeAId = templeA.Id;
             templeBId = templeB.Id;
             templeCId = templeC.Id;
 
             TempleService.ensureTempleSharingGroup(templeAId);
             TempleService.ensureTempleSharingGroup(templeBId);
+            TempleService.ensureTempleSharingGroup(templeCId);
+        }
+
+        // Temple C Admin (not Peetham Admin) provisions Temple C employee!
+        System.runAs(templeCAdmin) {
             TempleService.assignEmployeeToTemple(
                 templeCId,
                 templeCEmployee.Id,

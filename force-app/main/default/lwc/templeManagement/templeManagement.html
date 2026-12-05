@@ -2,13 +2,16 @@
     <div class="slds-var-p-around_small">
         <lightning-card title="Multi-Organization &amp; Temple Registry" icon-name="standard:account">
             <div slot="actions">
-                <template if:true={canManageTemples}>
+                <template if:true={canProvisionEmployees}>
                     <lightning-button
                         label="Provision Employee"
+                        variant="brand"
                         icon-name="utility:adduser"
                         onclick={openProvisionModal}
                         class="slds-var-m-right_x-small"
                     ></lightning-button>
+                </template>
+                <template if:true={canManageTemples}>
                     <lightning-button
                         label="New Parent Organization"
                         onclick={openOrgModal}

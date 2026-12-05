@@ -24,6 +24,9 @@
                 </div>
                 <div class="slds-page-header__col-actions">
                     <lightning-button-group>
+                        <template if:true={canProvisionEmployees}>
+                            <lightning-button label="Provision Employee" variant="brand" icon-name="utility:adduser" onclick={openProvisionModal} disabled={noTempleSelected}></lightning-button>
+                        </template>
                         <lightning-button label="Open Record" onclick={handleOpenRecord} disabled={noTempleSelected}></lightning-button>
                         <lightning-button-icon icon-name="utility:refresh" alternative-text="Refresh" onclick={handleRefresh} disabled={noTempleSelected}></lightning-button-icon>
                     </lightning-button-group>
@@ -114,5 +117,25 @@
                 </template>
             </div>
         </lightning-card>
+
+        <!-- Provision Employee Modal (Temple Admin Only) -->
+        <template if:true={showProvisionModal}>
+            <section role="dialog" tabindex="-1" aria-modal="true" class="slds-modal slds-fade-in-open">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header">
+                        <h2 class="slds-modal__title">Provision Employee for {templeHeaderTitle}</h2>
+                    </header>
+                    <div class="slds-modal__content slds-var-p-around_medium">
+                        <lightning-combobox label="Internal User" required value={provisionForm.userId} options={employeeUserOptions} data-field="userId" onchange={handleProvisionFieldChange} class="slds-var-m-bottom_small"></lightning-combobox>
+                        <lightning-checkbox-group label="Temple Permission Sets" required options={permissionSetOptions} value={provisionForm.permissionSetNames} data-field="permissionSetNames" onchange={handleProvisionFieldChange}></lightning-checkbox-group>
+                    </div>
+                    <footer class="slds-modal__footer">
+                        <lightning-button label="Cancel" onclick={closeProvisionModal} class="slds-var-m-right_small"></lightning-button>
+                        <lightning-button label="Assign &amp; Sync Access" variant="brand" onclick={handleProvisionEmployee} disabled={isSaving}></lightning-button>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
     </div>
 </template>

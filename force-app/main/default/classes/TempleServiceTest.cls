@@ -74,24 +74,22 @@ private class TempleServiceTest {
         }
 
         Test.startTest();
-        // Setup transaction: synchronous Public Group creation + employee provisioning
-        TempleSharingService.ProvisionResult prov;
+        // Peetham Admin initializes Public Group on new Temple, but is DENIED employee provisioning
         System.runAs(peethamAdmin) {
             Id grpId = TempleService.ensureTempleSharingGroup(templeAId);
             System.assertNotEquals(null, grpId, 'Dynamic Public Group must be created synchronously.');
-            prov = TempleService.assignEmployeeToTemple(
-                templeAId,
-                templeAdmin.Id,
-                new List<String>{ 'TC_Temple_Admin', 'TC_Temple_Accountant' }
-            );
-            System.assertEquals(true, prov.groupMemberVerified);
-            System.assertEquals(2, prov.assignedPermissionSets.size());
-        }
 
-        // Subsequent non-setup transaction: sync shares & verify UserRecordAccess
-        System.runAs(peethamAdmin) {
-            Boolean verified = TempleService.syncAndVerifyTempleAccess(templeAId, templeAdmin.Id);
-            System.assertEquals(true, verified);
+            Boolean peethamBlocked = false;
+            try {
+                TempleService.assignEmployeeToTemple(
+                    templeAId,
+                    templeAdmin.Id,
+                    new List<String>{ 'TC_Temple_Admin' }
+                );
+            } catch (AuraHandledException ex) {
+                peethamBlocked = true;
+            }
+            System.assert(peethamBlocked, 'Peetham Admin must NOT provision temple employees.');
 
             Account updated = TempleService.updateTempleDetails(
                 templeAId,
@@ -110,7 +108,22 @@ private class TempleServiceTest {
             System.assert(!TempleService.getInternalUsers().isEmpty());
         }
 
+        // Temple Admin provisions employees inside their assigned Temple (setup then non-setup transaction)
+        TempleSharingService.ProvisionResult prov;
         System.runAs(templeAdmin) {
+            prov = TempleService.assignEmployeeToTemple(
+                templeAId,
+                templeAdmin.Id,
+                new List<String>{ 'TC_Temple_Admin', 'TC_Temple_Accountant' }
+            );
+            System.assertEquals(true, prov.groupMemberVerified);
+            System.assertEquals(2, prov.assignedPermissionSets.size());
+        }
+
+        System.runAs(templeAdmin) {
+            Boolean verified = TempleService.syncAndVerifyTempleAccess(templeAId, templeAdmin.Id);
+            System.assertEquals(true, verified);
+
             TempleService.TempleDashboardData tDash = TempleService.getTempleDashboardMetrics(templeAId);
             System.assertEquals('Sri Ganesha Temple', tDash.temple.name);
         }
