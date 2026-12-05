@@ -1,7 +1,8 @@
 @IsTest
 private class TempleServiceTest {
-    private static User createStandardUser(String aliasSuffix, String permSetName) {
+    private static User createRoleUser(String aliasSuffix, String permSetName, String roleDevName) {
         Profile stdProfile = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
+        Id roleId = [SELECT Id FROM UserRole WHERE DeveloperName = :roleDevName LIMIT 1].Id;
         String uniqueSuffix = String.valueOf(DateTime.now().getTime()) + aliasSuffix;
         User u = new User(
             FirstName = 'Test',
@@ -13,7 +14,8 @@ private class TempleServiceTest {
             LanguageLocaleKey = 'en_US',
             LocaleSidKey = 'en_IN',
             TimeZoneSidKey = 'Asia/Kolkata',
-            ProfileId = stdProfile.Id
+            ProfileId = stdProfile.Id,
+            UserRoleId = roleId
         );
         insert u;
 
@@ -25,12 +27,16 @@ private class TempleServiceTest {
     }
 
     @IsTest
-    static void testCreateUpdateAndDashboards() {
+    static void testCreateUpdateDashboardsAndDynamicGroupProvisioning() {
         User peethamAdmin;
+        User templeAdmin;
         System.runAs(new User(Id = UserInfo.getUserId())) {
-            peethamAdmin = createStandardUser('pa', 'TC_Peetham_Admin');
+            peethamAdmin = createRoleUser('pa', 'TC_Peetham_Admin', 'Peetham_Administrator');
+            templeAdmin = createRoleUser('ta', 'TC_Temple_Admin', 'Temple_Administrator');
         }
 
+        Id peethamId;
+        Id templeAId;
         System.runAs(peethamAdmin) {
             Account peetham = new Account(
                 RecordTypeId = TempleService.getPeethamRecordTypeId(),
@@ -39,83 +45,76 @@ private class TempleServiceTest {
                 Operational_Status__c = 'Active'
             );
             insert peetham;
+            peethamId = peetham.Id;
 
-            Test.startTest();
             Account customOrg = TempleService.createParentOrganization(
                 'Kanchi Kamakoti Peetham',
                 'ORG-KNC-T',
                 'Peetham',
+                'Verified',
                 'Kanchipuram',
                 'Tamil Nadu',
                 '87 official directory entries',
                 'https://www.kamakoti.org/'
             );
+            System.assertEquals('Peetham', customOrg.Organization_Type__c);
+
             Account templeA = TempleService.createTemple(
                 'Sri Ganesha Temple',
-                'tpl-a',
+                'tpl-dyn-a',
                 peetham.Id,
                 'Lord Ganesha',
                 'Active',
                 'ganesha@templeconnect.example.com',
                 '+919876543210',
-                peethamAdmin.Id
+                templeAdmin.Id
             );
+            templeAId = templeA.Id;
+            System.assertEquals('TPL-DYN-A', templeA.Temple_Code__c);
+        }
+
+        Test.startTest();
+        // Setup transaction: synchronous Public Group creation + employee provisioning
+        TempleSharingService.ProvisionResult prov;
+        System.runAs(peethamAdmin) {
+            Id grpId = TempleService.ensureTempleSharingGroup(templeAId);
+            System.assertNotEquals(null, grpId, 'Dynamic Public Group must be created synchronously.');
+            prov = TempleService.assignEmployeeToTemple(
+                templeAId,
+                templeAdmin.Id,
+                new List<String>{ 'TC_Temple_Admin', 'TC_Temple_Accountant' }
+            );
+            System.assertEquals(true, prov.groupMemberVerified);
+            System.assertEquals(2, prov.assignedPermissionSets.size());
+        }
+
+        // Subsequent non-setup transaction: sync shares & verify UserRecordAccess
+        System.runAs(peethamAdmin) {
+            Boolean verified = TempleService.syncAndVerifyTempleAccess(templeAId, templeAdmin.Id);
+            System.assertEquals(true, verified);
 
             Account updated = TempleService.updateTempleDetails(
-                templeA.Id,
+                templeAId,
                 'Under Maintenance',
                 'Lord Siddhi Vinayaka',
                 '06:00 AM - 08:00 PM',
-                peethamAdmin.Id
+                templeAdmin.Id
             );
-
-            Account independentTemple = TempleService.createTempleWithClassification(
-                'Independent Shrine',
-                'IND-01',
-                null,
-                'Lord Shiva',
-                'Active',
-                'Temple',
-                'Independent',
-                'Unverified',
-                'Pune',
-                'Maharashtra',
-                null,
-                null,
-                null,
-                peethamAdmin.Id
-            );
-            Organization_Temple_Relationship__c secRel = TempleService.linkOrganizationRelationship(
-                customOrg.Id,
-                templeA.Id,
-                'Affiliated',
-                'Verified',
-                'https://www.kamakoti.org/'
-            );
-            List<Organization_Temple_Relationship__c> relList = TempleService.getOrganizationRelationships(null, templeA.Id);
+            System.assertEquals('Under Maintenance', updated.Operational_Status__c);
 
             TempleService.PeethamDashboardData pDash = TempleService.getPeethamDashboardMetrics();
-            TempleService.PeethamDashboardData orgDash = TempleService.getOrganizationDashboardMetrics(peetham.Id);
-            TempleService.TempleDashboardData tDash = TempleService.getTempleDashboardMetrics(templeA.Id);
-            List<TempleService.UserOption> users = TempleService.getInternalUsers();
-            Test.stopTest();
-
-            System.assertEquals('Peetham', customOrg.Organization_Type__c);
+            TempleService.PeethamDashboardData orgDash = TempleService.getOrganizationDashboardMetrics(peethamId);
             System.assertEquals(1, orgDash.totalTemples);
-            System.assertEquals(1, orgDash.unverifiedInstitutionsCount);
-            System.assertNotEquals(null, independentTemple.Id);
-            System.assertNotEquals(null, secRel.Id);
-            System.assertEquals(2, relList.size());
-
-            System.assertEquals('TPL-A', templeA.Temple_Code__c);
-            System.assertEquals('Under Maintenance', updated.Operational_Status__c);
-            System.assertEquals(2, pDash.totalTemples);
-            System.assertEquals(1, pDash.activeTemples);
-            System.assertEquals(1, pDash.affiliatedTemplesCount);
-            System.assertEquals(2, pDash.unverifiedInstitutionsCount);
-            System.assertEquals('Sri Ganesha Temple', tDash.temple.name);
-            System.assert(!users.isEmpty(), 'Should return active internal users.');
+            System.assertEquals(0, orgDash.totalUniqueDevotees, 'Peetham metrics must not expose Devotee counts.');
+            System.assert(pDash.totalTemples >= 1);
+            System.assert(!TempleService.getInternalUsers().isEmpty());
         }
+
+        System.runAs(templeAdmin) {
+            TempleService.TempleDashboardData tDash = TempleService.getTempleDashboardMetrics(templeAId);
+            System.assertEquals('Sri Ganesha Temple', tDash.temple.name);
+        }
+        Test.stopTest();
     }
 
     @IsTest
@@ -123,8 +122,8 @@ private class TempleServiceTest {
         User staffUser;
         User peethamAdmin;
         System.runAs(new User(Id = UserInfo.getUserId())) {
-            peethamAdmin = createStandardUser('pa2', 'TC_Peetham_Admin');
-            staffUser = createStandardUser('stf', 'TC_Temple_Staff_Volunteer');
+            peethamAdmin = createRoleUser('pa2', 'TC_Peetham_Admin', 'Peetham_Administrator');
+            staffUser = createRoleUser('stf', 'TC_Temple_Staff_Volunteer', 'Temple_Operations_Staff');
         }
 
         Id peethamId;
@@ -154,7 +153,7 @@ private class TempleServiceTest {
             } catch (AuraHandledException ex) {
                 threwException = true;
             }
-            System.assert(threwException, 'Staff without TC_Manage_Temples should not be allowed to create temples.');
+            System.assert(threwException, 'Staff without TC_Manage_Temples must not be allowed to create temples.');
         }
     }
 }

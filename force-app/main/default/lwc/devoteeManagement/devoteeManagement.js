@@ -3,6 +3,7 @@ import { NavigationMixin } from 'lightning/navigation';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import getAccessibleTemples from '@salesforce/apex/TempleService.getAccessibleTemples';
 import searchDevotees from '@salesforce/apex/DevoteeService.searchDevotees';
+import searchDevoteeByMobile from '@salesforce/apex/DevoteeService.searchDevoteeByMobile';
 import registerOrLinkDevotee from '@salesforce/apex/DevoteeService.registerOrLinkDevotee';
 import importDevoteesCsv from '@salesforce/apex/DevoteeService.importDevoteesCsv';
 import getDevoteeProfile from '@salesforce/apex/DevoteeService.getDevoteeProfile';
@@ -47,15 +48,6 @@ const PREVIEW_COLUMNS = [
     { label: 'Consent', fieldName: 'consentLabel' }
 ];
 
-const MEMBERSHIP_COLUMNS = [
-    { label: 'Membership #', fieldName: 'Name' },
-    { label: 'Temple', fieldName: 'templeName' },
-    { label: 'Code', fieldName: 'templeCode' },
-    { label: 'Status', fieldName: 'Membership_Status__c' },
-    { label: 'Joined', fieldName: 'Joined_Date__c', type: 'date' },
-    { label: 'Last Visit', fieldName: 'Last_Visit_Date__c', type: 'date' }
-];
-
 const DONATION_HISTORY_COLUMNS = [
     { label: 'Donation #', fieldName: 'Name' },
     { label: 'Temple', fieldName: 'templeName' },
@@ -77,7 +69,6 @@ const SEVA_HISTORY_COLUMNS = [
 export default class DevoteeManagement extends NavigationMixin(LightningElement) {
     columns = COLUMNS;
     previewColumns = PREVIEW_COLUMNS;
-    membershipColumns = MEMBERSHIP_COLUMNS;
     donationHistoryColumns = DONATION_HISTORY_COLUMNS;
     sevaHistoryColumns = SEVA_HISTORY_COLUMNS;
 
@@ -88,6 +79,10 @@ export default class DevoteeManagement extends NavigationMixin(LightningElement)
 
     searchTerm = '';
     selectedTempleFilter = 'ALL';
+    lookupTempleId = '';
+    lookupMobile = '';
+    lookupResult;
+    lookupChecked = false;
     isLoading = true;
     isSaving = false;
 
@@ -114,6 +109,7 @@ export default class DevoteeManagement extends NavigationMixin(LightningElement)
         this._defaultTempleId = value;
         if (value) {
             this.selectedTempleFilter = value;
+            this.lookupTempleId = value;
             this.form = { ...this.form, templeId: value };
             this.qrTempleId = value;
             this.importTempleId = value;
@@ -132,6 +128,7 @@ export default class DevoteeManagement extends NavigationMixin(LightningElement)
             this.temples = data;
             if (data.length > 0) {
                 const firstId = this._defaultTempleId || data[0].id;
+                if (!this.lookupTempleId) this.lookupTempleId = firstId;
                 if (!this.form.templeId) this.form = { ...this.form, templeId: firstId };
                 if (!this.qrTempleId) this.qrTempleId = firstId;
                 if (!this.importTempleId) this.importTempleId = firstId;
@@ -269,12 +266,20 @@ export default class DevoteeManagement extends NavigationMixin(LightningElement)
         return this.selectedProfile?.contact?.Rashi__c || '—';
     }
 
-    get profileMemberships() {
-        return (this.selectedProfile?.memberships || []).map((m) => ({
-            ...m,
-            templeName: m.Temple__r?.Name || '',
-            templeCode: m.Temple__r?.Temple_Code__c || ''
-        }));
+    get hasLookupMatch() {
+        return Boolean(this.lookupChecked && this.lookupResult?.found && this.lookupResult?.contact);
+    }
+
+    get hasLookupMiss() {
+        return Boolean(this.lookupChecked && (!this.lookupResult || !this.lookupResult.found));
+    }
+
+    get lookupDonationCount() {
+        return this.lookupResult?.donations?.length || 0;
+    }
+
+    get lookupSevaCount() {
+        return this.lookupResult?.sevaBookings?.length || 0;
     }
 
     get profileDonations() {
@@ -311,6 +316,92 @@ export default class DevoteeManagement extends NavigationMixin(LightningElement)
     handleTempleFilterChange(event) {
         this.selectedTempleFilter = event.detail.value;
         this.loadDevotees();
+    }
+
+    handleLookupTempleChange(event) {
+        this.lookupTempleId = event.detail.value;
+        this.lookupChecked = false;
+        this.lookupResult = undefined;
+    }
+
+    handleLookupMobileChange(event) {
+        this.lookupMobile = event.detail.value;
+    }
+
+    async handleMobileLookup() {
+        if (!this.lookupTempleId || !this.lookupMobile || !this.lookupMobile.trim()) {
+            this.showToast('Validation', 'Select a Temple and enter a Mobile Number to look up.', 'warning');
+            return;
+        }
+        this.isLoading = true;
+        try {
+            this.lookupResult = await searchDevoteeByMobile({
+                templeId: this.lookupTempleId,
+                mobileNumber: this.lookupMobile.trim()
+            });
+            this.lookupChecked = true;
+        } catch (err) {
+            this.showToast('Lookup Error', this.extractError(err), 'error');
+        } finally {
+            this.isLoading = false;
+        }
+    }
+
+    openRegisterFromLookup() {
+        this.form = {
+            ...this.blankForm(),
+            templeId: this.lookupTempleId || (this.temples[0]?.id || ''),
+            phone: this.lookupMobile || ''
+        };
+        this.showRegisterModal = true;
+    }
+
+    async openLookupProfileModal() {
+        const contactId = this.lookupResult?.contact?.Id;
+        if (!contactId) return;
+        try {
+            this.selectedProfile = await getDevoteeProfile({ contactId });
+            this.showProfileModal = true;
+        } catch (err) {
+            this.showToast('Error', this.extractError(err), 'error');
+        }
+    }
+
+    navigateToTransaction(tabApiName, templeId, devoteeId) {
+        this[NavigationMixin.Navigate]({
+            type: 'standard__navItemPage',
+            attributes: { apiName: tabApiName },
+            state: {
+                c__templeId: templeId || '',
+                c__devoteeId: devoteeId || ''
+            }
+        });
+    }
+
+    handleAddDonationFromLookup() {
+        const c = this.lookupResult?.contact;
+        if (!c?.Id) return;
+        this.navigateToTransaction('TC_Donation_Management', this.lookupTempleId || c.AccountId, c.Id);
+    }
+
+    handleBookSevaFromLookup() {
+        const c = this.lookupResult?.contact;
+        if (!c?.Id) return;
+        this.navigateToTransaction('TC_Seva_Management', this.lookupTempleId || c.AccountId, c.Id);
+    }
+
+    handleAddDonationFromProfile() {
+        const c = this.selectedProfile?.contact;
+        if (!c?.Id) return;
+        this.showProfileModal = false;
+        this.navigateToTransaction('TC_Donation_Management', c.AccountId || c.Primary_Temple__c, c.Id);
+    }
+
+    handleBookSevaFromProfile() {
+        const c = this.selectedProfile?.contact;
+        if (!c?.Id) return;
+        this.showProfileModal = false;
+        this.navigateToTransaction('TC_Seva_Management', c.AccountId || c.Primary_Temple__c, c.Id);
     }
 
     async handleRowAction(event) {
@@ -390,10 +481,25 @@ export default class DevoteeManagement extends NavigationMixin(LightningElement)
         try {
             const res = await registerOrLinkDevotee({ input: this.form });
             const msg = res.isExistingDevotee
-                ? `Existing centralized devotee ${res.devoteeName} matched and linked to the temple!`
-                : `New devotee ${res.devoteeName} registered and linked.`;
+                ? `Existing temple devotee ${res.devoteeName} matched in this temple (${res.templeMobileKey}).`
+                : `New temple devotee ${res.devoteeName} registered (${res.templeMobileKey}).`;
             this.showToast('Success', msg, 'success');
             this.showRegisterModal = false;
+            this.lookupTempleId = this.form.templeId;
+            this.lookupMobile = this.form.phone || this.lookupMobile;
+            this.lookupResult = {
+                found: true,
+                contact: {
+                    Id: res.contactId,
+                    Name: res.devoteeName,
+                    AccountId: this.form.templeId,
+                    Temple_Mobile_Key__c: res.templeMobileKey,
+                    MobilePhone: this.form.phone || ''
+                },
+                donations: [],
+                sevaBookings: []
+            };
+            this.lookupChecked = true;
             await this.loadDevotees();
         } catch (err) {
             this.showToast('Error', this.extractError(err), 'error');
@@ -438,7 +544,7 @@ export default class DevoteeManagement extends NavigationMixin(LightningElement)
                 }
             });
             const msg = res.isExistingDevotee
-                ? `Welcome back ${res.devoteeName}! Linked existing profile to ${this.qrTempleCode}.`
+                ? `Welcome back ${res.devoteeName}! Matched existing temple profile.`
                 : `Checked in ${res.devoteeName} via QR registration.`;
             this.showToast('QR Check-In Complete', msg, 'success');
             this.qrForm = this.blankQrForm();

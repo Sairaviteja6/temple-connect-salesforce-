@@ -1,7 +1,8 @@
 @IsTest
 private class FinanceServiceTest {
-    private static User createPeethamAdmin(String suffix) {
+    private static User createRoleUser(String suffix, String permSetName, String roleDevName) {
         Profile stdProfile = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
+        Id roleId = [SELECT Id FROM UserRole WHERE DeveloperName = :roleDevName LIMIT 1].Id;
         String uniq = String.valueOf(DateTime.now().getTime()) + suffix;
         User u = new User(
             FirstName = 'Finance',
@@ -13,22 +14,27 @@ private class FinanceServiceTest {
             LanguageLocaleKey = 'en_US',
             LocaleSidKey = 'en_IN',
             TimeZoneSidKey = 'Asia/Kolkata',
-            ProfileId = stdProfile.Id
+            ProfileId = stdProfile.Id,
+            UserRoleId = roleId
         );
         insert u;
-        PermissionSet ps = [SELECT Id FROM PermissionSet WHERE Name = 'TC_Peetham_Admin' LIMIT 1];
+        PermissionSet ps = [SELECT Id FROM PermissionSet WHERE Name = :permSetName LIMIT 1];
         insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = ps.Id);
         return u;
     }
 
     @IsTest
     static void testDonationReceiptExpenseAndIncomeStatement() {
-        User admin;
+        User peethamAdmin;
+        User templeAdmin;
         System.runAs(new User(Id = UserInfo.getUserId())) {
-            admin = createPeethamAdmin('fin1');
+            peethamAdmin = createRoleUser('fpa', 'TC_Peetham_Admin', 'Peetham_Administrator');
+            templeAdmin = createRoleUser('fta', 'TC_Temple_Admin', 'Temple_Administrator');
         }
 
-        System.runAs(admin) {
+        Id peethamId;
+        Id templeId;
+        System.runAs(peethamAdmin) {
             Account peetham = new Account(
                 RecordTypeId = TempleService.getPeethamRecordTypeId(),
                 Name = 'Finance Peetham',
@@ -36,28 +42,34 @@ private class FinanceServiceTest {
                 Operational_Status__c = 'Active'
             );
             insert peetham;
-            Account temple = TempleService.createTemple('Finance Temple', 'TPL-FIN', peetham.Id, 'Shiva', 'Active', null, null, admin.Id);
+            peethamId = peetham.Id;
+            Account temple = TempleService.createTemple('Finance Temple', 'TPL-FIN', peetham.Id, 'Shiva', 'Active', null, null, templeAdmin.Id);
+            templeId = temple.Id;
+            TempleService.ensureTempleSharingGroup(templeId);
+        }
 
+        System.runAs(templeAdmin) {
             DevoteeService.DevoteeInput devIn = new DevoteeService.DevoteeInput();
             devIn.firstName = 'Sita';
             devIn.lastName = 'Devi';
             devIn.email = 'sita.devi@example.com';
-            devIn.templeId = temple.Id;
+            devIn.mobilePhone = '9876500111';
+            devIn.templeId = templeId;
             DevoteeService.RegistrationResult devRes = DevoteeService.registerOrLinkDevotee(devIn);
 
             Test.startTest();
             DonationService.DonationInput donIn = new DonationService.DonationInput();
-            donIn.templeId = temple.Id;
+            donIn.templeId = templeId;
             donIn.devoteeId = devRes.contactId;
             donIn.isAnonymous = false;
             donIn.amount = 1000;
-            donIn.paymentMode = 'UPI';
-            donIn.referenceNumber = 'UPI-123456';
+            donIn.paymentMode = 'Card';
+            donIn.referenceNumber = 'CARD-123456';
             donIn.purpose = 'Annadanam';
             DonationService.DonationRecordResult rec1 = DonationService.recordDonationAndGenerateReceipt(donIn);
 
             DonationService.DonationInput anonIn = new DonationService.DonationInput();
-            anonIn.templeId = temple.Id;
+            anonIn.templeId = templeId;
             anonIn.isAnonymous = true;
             anonIn.amount = 500;
             anonIn.paymentMode = 'Cash';
@@ -65,17 +77,17 @@ private class FinanceServiceTest {
             DonationService.DonationRecordResult rec2 = DonationService.recordDonationAndGenerateReceipt(anonIn);
 
             ExpenseService.ExpenseInput expIn = new ExpenseService.ExpenseInput();
-            expIn.templeId = temple.Id;
+            expIn.templeId = templeId;
             expIn.category = 'Annadanam / Prasadam';
             expIn.amount = 350;
             expIn.paymentMode = 'Cash';
             expIn.vendorName = 'Sri Sai Traders';
             expIn.approvalStatus = 'Submitted';
             Expense__c exp = ExpenseService.recordExpense(expIn);
-            ExpenseService.updateExpenseStatus(exp.Id, 'Paid');
+            ExpenseService.updateExpenseStatus(exp.Id, 'Approved');
 
             DonationService.DonationInput highValIn = new DonationService.DonationInput();
-            highValIn.templeId = temple.Id;
+            highValIn.templeId = templeId;
             highValIn.devoteeId = devRes.contactId;
             highValIn.amount = 25000;
             highValIn.paymentMode = 'Bank Transfer';
@@ -83,49 +95,28 @@ private class FinanceServiceTest {
             highValIn.purpose = 'Temple Construction';
             DonationService.DonationRecordResult rec3 = DonationService.recordDonationAndGenerateReceipt(highValIn);
 
-            // Pending online donation -> confirm payment -> issues sequential receipt and triggers audit task once
-            DonationService.DonationInput pendingIn = new DonationService.DonationInput();
-            pendingIn.templeId = temple.Id;
-            pendingIn.devoteeId = devRes.contactId;
-            pendingIn.amount = 30000;
-            pendingIn.paymentMode = 'UPI';
-            pendingIn.initialStatus = 'Pending';
-            pendingIn.gatewayName = 'Razorpay-UPI';
-            pendingIn.purpose = 'Festival';
-            DonationService.DonationRecordResult pendingRes = DonationService.recordDonationAndGenerateReceipt(pendingIn);
-            System.assertEquals(null, pendingRes.receiptId, 'Pending donation must not issue a receipt before confirmation.');
-
-            DonationService.DonationRecordResult confirmedRes = DonationService.confirmPaymentAndIssueReceipt(
-                pendingRes.donationId, 'Razorpay-UPI', 'pay_998877', 'UTR-998877'
-            );
-            System.assertNotEquals(null, confirmedRes.receiptId, 'Confirmed payment must issue an official receipt.');
-
-            DonationService.FinancialSummary finSum = DonationService.getFinancialSummary(temple.Id);
-            DonationService.IncomeExpenditureStatement stmt = DonationService.getIncomeExpenditureStatement(temple.Id, Date.today().toStartOfMonth(), Date.today());
-            DonationService.IncomeExpenditureStatement orgStmt = DonationService.getIncomeExpenditureStatementByOrg(peetham.Id, null, Date.today().toStartOfMonth(), Date.today());
-            List<DonationService.DonationRow> rows = DonationService.getDonations(temple.Id, Date.today(), Date.today());
+            DonationService.FinancialSummary finSum = DonationService.getFinancialSummary(templeId);
+            DonationService.IncomeExpenditureStatement stmt = DonationService.getIncomeExpenditureStatement(templeId, Date.today().toStartOfMonth(), Date.today());
+            List<DonationService.DonationRow> rows = DonationService.getDonations(templeId, Date.today(), Date.today());
             DonationService.ReceiptPrintData printData = DonationService.getReceiptDetails(rec1.receiptId);
-            DonationService.ReceiptPrintData portalPrint = DevoteePortalController.getPortalReceiptDetails(rec1.receiptId);
-            List<Expense__c> expenses = ExpenseService.getExpenses(temple.Id, 'ALL');
+            List<Expense__c> expenses = ExpenseService.getExpenses(templeId, 'ALL');
 
             DonationService.voidReceipt(rec2.receiptId, 'Duplicate entry');
             Test.stopTest();
 
             System.assertNotEquals(rec1.receiptNumber, rec2.receiptNumber);
-            System.assertEquals(56500, finSum.totalDonations);
+            System.assertEquals(26500, finSum.totalDonations);
             System.assertEquals(350, finSum.totalExpenses);
-            System.assertEquals(56150, finSum.netBalance);
-            System.assertEquals(56500, stmt.totalIncome);
-            System.assertEquals(56500, orgStmt.totalIncome);
+            System.assertEquals(26150, finSum.netBalance);
+            System.assertEquals(26500, stmt.totalIncome);
             System.assertEquals(350, stmt.totalExpenditure);
-            System.assertEquals(56150, stmt.netSurplus);
-            System.assertEquals(4, rows.size());
+            System.assertEquals(26150, stmt.netSurplus);
+            System.assertEquals(3, rows.size());
             System.assertEquals('Sita Devi', printData.donorName);
-            System.assertEquals(rec1.receiptNumber, portalPrint.receiptNumber);
+            System.assertEquals('Card', printData.paymentMode);
             System.assertEquals(1, expenses.size());
             System.assertEquals(1, [SELECT COUNT() FROM Task WHERE WhatId = :rec3.donationId], 'High-value donation Flow must create audit task.');
-            System.assertEquals(1, [SELECT COUNT() FROM Task WHERE WhatId = :pendingRes.donationId], 'Confirmed high-value donation must trigger audit task once.');
-            System.assertEquals(true, [SELECT High_Value_Audit_Task_Created__c FROM Donation__c WHERE Id = :rec3.donationId].High_Value_Audit_Task_Created__c);
+            System.assertEquals(1, [SELECT COUNT() FROM Task WHERE WhatId = :exp.Id], 'Submitted Expense Flow must create approval task.');
 
             Test.setCurrentPage(Page.DonationReceiptPDF);
             ApexPages.currentPage().getParameters().put('id', String.valueOf(rec1.receiptId));

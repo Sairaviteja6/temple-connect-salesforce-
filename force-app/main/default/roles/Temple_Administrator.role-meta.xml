@@ -6,5 +6,4 @@
     <mayForecastManagerShare>false</mayForecastManagerShare>
     <name>Temple Administrator</name>
     <opportunityAccessLevel>Edit</opportunityAccessLevel>
-    <parentRole>Peetham_Administrator</parentRole>
 </Role>

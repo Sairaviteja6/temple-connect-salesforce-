@@ -1,7 +1,8 @@
 @IsTest
 private class DevoteeServiceTest {
-    private static User createUserWithPermSet(String aliasSuffix, String permSetName) {
+    private static User createRoleUser(String aliasSuffix, String permSetName, String roleDevName) {
         Profile stdProfile = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
+        Id roleId = [SELECT Id FROM UserRole WHERE DeveloperName = :roleDevName LIMIT 1].Id;
         String uniqueSuffix = String.valueOf(DateTime.now().getTime()) + aliasSuffix;
         User u = new User(
             FirstName = 'DevoteeTest',
@@ -13,10 +14,10 @@ private class DevoteeServiceTest {
             LanguageLocaleKey = 'en_US',
             LocaleSidKey = 'en_IN',
             TimeZoneSidKey = 'Asia/Kolkata',
-            ProfileId = stdProfile.Id
+            ProfileId = stdProfile.Id,
+            UserRoleId = roleId
         );
         insert u;
-
         if (permSetName != null) {
             PermissionSet ps = [SELECT Id FROM PermissionSet WHERE Name = :permSetName LIMIT 1];
             insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = ps.Id);
@@ -25,69 +26,113 @@ private class DevoteeServiceTest {
     }
 
     @IsTest
-    static void testCrossTempleDeduplicationAndProfile() {
+    static void testTempleSpecificDevoteesSameMobileAcrossTemples() {
         User peethamAdmin;
+        User templeAAdmin;
+        User templeBAdmin;
         System.runAs(new User(Id = UserInfo.getUserId())) {
-            peethamAdmin = createUserWithPermSet('dpa', 'TC_Peetham_Admin');
+            peethamAdmin = createRoleUser('dpa', 'TC_Peetham_Admin', 'Peetham_Administrator');
+            templeAAdmin = createRoleUser('dta', 'TC_Temple_Admin', 'Temple_Administrator');
+            templeBAdmin = createRoleUser('dtb', 'TC_Temple_Admin', 'Temple_Administrator');
         }
 
+        Id templeAId;
+        Id templeBId;
         System.runAs(peethamAdmin) {
             Account peetham = new Account(
                 RecordTypeId = TempleService.getPeethamRecordTypeId(),
                 Name = 'Peetham Central',
-                Temple_Code__c = 'PTH-MAIN',
+                Temple_Code__c = 'PTH-DEV',
                 Operational_Status__c = 'Active'
             );
             insert peetham;
+            Account templeA = TempleService.createTemple('Temple A', 'TPL-DA', peetham.Id, 'Shiva', 'Active', null, null, templeAAdmin.Id);
+            Account templeB = TempleService.createTemple('Temple B', 'TPL-DB', peetham.Id, 'Vishnu', 'Active', null, null, templeBAdmin.Id);
+            templeAId = templeA.Id;
+            templeBId = templeB.Id;
+            TempleService.ensureTempleSharingGroup(templeAId);
+            TempleService.ensureTempleSharingGroup(templeBId);
+        }
 
-            Account templeA = TempleService.createTemple('Temple A', 'TPL-A1', peetham.Id, 'Shiva', 'Active', null, null, peethamAdmin.Id);
-            Account templeB = TempleService.createTemple('Temple B', 'TPL-B1', peetham.Id, 'Vishnu', 'Active', null, null, peethamAdmin.Id);
-
+        Test.startTest();
+        Id contactAId;
+        System.runAs(templeAAdmin) {
             DevoteeService.DevoteeInput inputA = new DevoteeService.DevoteeInput();
-            inputA.firstName = 'Raghav';
-            inputA.lastName = 'Sharma';
-            inputA.email = 'raghav.sharma@example.com';
-            inputA.phone = '+919900112233';
-            inputA.templeId = templeA.Id;
+            inputA.firstName = 'Ravi';
+            inputA.lastName = 'Kumar';
+            inputA.email = 'ravi.kumar@example.com';
+            inputA.mobilePhone = '+919876543210';
+            inputA.templeId = templeAId;
             inputA.gotra = 'Bharadwaja';
-            inputA.nakshatra = 'Rohini';
-            inputA.rashi = 'Vrishabha';
-            inputA.registrationSource = 'QR Code';
             inputA.communicationConsent = true;
             inputA.emailOptIn = true;
 
-            Test.startTest();
             DevoteeService.RegistrationResult resA = DevoteeService.registerOrLinkDevotee(inputA);
-
-            DevoteeService.DevoteeInput inputB = new DevoteeService.DevoteeInput();
-            inputB.firstName = 'Raghav';
-            inputB.lastName = 'Sharma';
-            inputB.email = 'RAGHAV.SHARMA@EXAMPLE.COM';
-            inputB.templeId = templeB.Id;
-            inputB.registrationSource = 'Walk-In';
-            DevoteeService.RegistrationResult resB = DevoteeService.registerOrLinkDevotee(inputB);
-
-            DevoteeService.DevoteeProfile profile = DevoteeService.getDevoteeProfile(resA.contactId);
-            DevoteeService.UserContext ctx = DevoteeService.getCurrentUserContext();
-            List<Contact> searchA = DevoteeService.searchDevotees('Raghav', templeA.Id);
-            Test.stopTest();
-
+            contactAId = resA.contactId;
             System.assertEquals(false, resA.isExistingDevotee);
-            System.assertEquals(true, resB.isExistingDevotee);
-            System.assertEquals(resA.contactId, resB.contactId);
-            System.assertEquals(2, profile.memberships.size(), 'Devotee 360 profile must show both Temple memberships.');
-            System.assertEquals(true, ctx.canAccessPeethamCommand);
-            System.assertEquals(1, searchA.size());
+            System.assertEquals('TPL-DA-9876543210', resA.templeMobileKey);
+
+            // Search again in Temple A by mobile -> finds existing Ravi
+            DevoteeService.MobileLookupResult lookupA = DevoteeService.searchDevoteeByMobile(templeAId, '9876543210');
+            System.assertEquals(true, lookupA.found);
+            System.assertEquals(contactAId, lookupA.contact.Id);
+
+            // Re-registering same mobile in Temple A via service returns existing (no duplicate)
+            DevoteeService.RegistrationResult resA2 = DevoteeService.registerOrLinkDevotee(inputA);
+            System.assertEquals(true, resA2.isExistingDevotee);
+            System.assertEquals(contactAId, resA2.contactId);
+
+            // Database-level unique key prevents direct duplicate Contact in same Temple A
+            Contact dbDup = new Contact(
+                RecordTypeId = DevoteeService.getDevoteeRecordTypeId(),
+                AccountId = templeAId,
+                LastName = 'Duplicate',
+                MobilePhone = '9876543210'
+            );
+            Database.SaveResult dupSr = Database.insert(dbDup, false);
+            System.assert(!dupSr.isSuccess(), 'Temple_Mobile_Key__c unique constraint must block duplicate in same temple.');
         }
+
+        // Temple B registers same mobile 9876543210 -> creates separate Contact record!
+        Id contactBId;
+        System.runAs(templeBAdmin) {
+            DevoteeService.DevoteeInput inputB = new DevoteeService.DevoteeInput();
+            inputB.firstName = 'Ravi';
+            inputB.lastName = 'Kumar';
+            inputB.email = 'ravi.kumar@example.com';
+            inputB.mobilePhone = '9876543210';
+            inputB.templeId = templeBId;
+            DevoteeService.RegistrationResult resB = DevoteeService.registerOrLinkDevotee(inputB);
+            contactBId = resB.contactId;
+
+            System.assertEquals(false, resB.isExistingDevotee, 'Same mobile in Temple B must create a separate Contact.');
+            System.assertNotEquals(contactAId, contactBId, 'Temple A and Temple B must hold distinct Contact records.');
+            System.assertEquals('TPL-DB-9876543210', resB.templeMobileKey);
+        }
+
+        // Updating Temple Code cascades Temple_Mobile_Key__c recalculation
+        System.runAs(peethamAdmin) {
+            update new Account(Id = templeAId, Temple_Code__c = 'TPL-DA-NEW');
+        }
+        System.runAs(templeAAdmin) {
+            Contact updatedC = [SELECT Temple_Mobile_Key__c FROM Contact WHERE Id = :contactAId];
+            System.assertEquals('TPL-DA-NEW-9876543210', updatedC.Temple_Mobile_Key__c);
+        }
+        Test.stopTest();
     }
 
     @IsTest
-    static void testBulkCsvImportDeduplication() {
+    static void testBulkCsvImportAndGuards() {
         User peethamAdmin;
+        User templeAdmin;
+        User inventoryUser;
         System.runAs(new User(Id = UserInfo.getUserId())) {
-            peethamAdmin = createUserWithPermSet('imp', 'TC_Peetham_Admin');
+            peethamAdmin = createRoleUser('dpa2', 'TC_Peetham_Admin', 'Peetham_Administrator');
+            templeAdmin = createRoleUser('dta2', 'TC_Temple_Admin', 'Temple_Administrator');
+            inventoryUser = createRoleUser('inv', 'TC_Inventory_Manager', 'Temple_Operations_Staff');
         }
 
+        Id templeId;
         System.runAs(peethamAdmin) {
             Account peetham = new Account(
                 RecordTypeId = TempleService.getPeethamRecordTypeId(),
@@ -96,93 +141,85 @@ private class DevoteeServiceTest {
                 Operational_Status__c = 'Active'
             );
             insert peetham;
-            Account templeA = TempleService.createTemple('Import Temple A', 'TPL-IA', peetham.Id, 'Devi', 'Active', null, null, null);
-            Account templeB = TempleService.createTemple('Import Temple B', 'TPL-IB', peetham.Id, 'Shiva', 'Active', null, null, null);
+            Account t = TempleService.createTemple('Import Temple', 'TPL-IMP', peetham.Id, 'Devi', 'Active', null, null, templeAdmin.Id);
+            templeId = t.Id;
+        }
 
-            // Pre-existing devotee in Temple A
+        Test.startTest();
+        System.runAs(templeAdmin) {
             DevoteeService.DevoteeInput seed = new DevoteeService.DevoteeInput();
             seed.firstName = 'Meera';
             seed.lastName = 'Nair';
-            seed.email = 'meera.nair@example.com';
-            seed.phone = '9845011111';
-            seed.templeId = templeA.Id;
+            seed.mobilePhone = '9845011111';
+            seed.templeId = templeId;
             DevoteeService.registerOrLinkDevotee(seed);
 
-            // Bulk CSV import into Temple B containing: 1 existing devotee, 1 new devotee, 1 duplicate row in same CSV, 1 invalid row
             List<DevoteeService.DevoteeInput> rows = new List<DevoteeService.DevoteeInput>();
             DevoteeService.DevoteeInput r1 = new DevoteeService.DevoteeInput();
             r1.firstName = 'Meera';
             r1.lastName = 'Nair';
-            r1.email = 'meera.nair@example.com';
+            r1.mobilePhone = '9845011111';
             rows.add(r1);
 
             DevoteeService.DevoteeInput r2 = new DevoteeService.DevoteeInput();
             r2.firstName = 'Suresh';
             r2.lastName = 'Reddy';
-            r2.phone = '+919845022222';
+            r2.mobilePhone = '+919845022222';
             r2.communicationConsent = true;
             r2.emailOptIn = true;
             rows.add(r2);
 
-            DevoteeService.DevoteeInput r3DuplicateInBatch = new DevoteeService.DevoteeInput();
-            r3DuplicateInBatch.firstName = 'Suresh';
-            r3DuplicateInBatch.lastName = 'Reddy';
-            r3DuplicateInBatch.phone = '+919845022222';
-            rows.add(r3DuplicateInBatch);
+            DevoteeService.DevoteeInput r3Dup = new DevoteeService.DevoteeInput();
+            r3Dup.firstName = 'Suresh';
+            r3Dup.lastName = 'Reddy';
+            r3Dup.mobilePhone = '9845022222';
+            rows.add(r3Dup);
 
             DevoteeService.DevoteeInput r4Invalid = new DevoteeService.DevoteeInput();
             r4Invalid.lastName = '';
             rows.add(r4Invalid);
 
-            Test.startTest();
-            DevoteeService.ImportSummary summary = DevoteeService.importDevoteesCsv(templeB.Id, rows);
-            Test.stopTest();
-
+            DevoteeService.ImportSummary summary = DevoteeService.importDevoteesCsv(templeId, rows);
             System.assertEquals(3, summary.totalProcessed);
-            System.assertEquals(1, summary.createdContacts, 'Only 1 new Contact should be created despite duplicate row in batch.');
+            System.assertEquals(1, summary.createdContacts);
             System.assertEquals(2, summary.linkedExistingContacts);
-            System.assertEquals(2, summary.newMemberships);
             System.assertEquals(1, summary.failedRows);
-        }
-    }
-
-    @IsTest
-    static void testConsentValidationAndUnauthorizedGuard() {
-        User peethamAdmin;
-        User inventoryUser;
-        System.runAs(new User(Id = UserInfo.getUserId())) {
-            peethamAdmin = createUserWithPermSet('dpa2', 'TC_Peetham_Admin');
-            inventoryUser = createUserWithPermSet('inv', 'TC_Inventory_Manager');
-        }
-
-        Id templeId;
-        System.runAs(peethamAdmin) {
-            Account peetham = new Account(
-                RecordTypeId = TempleService.getPeethamRecordTypeId(),
-                Name = 'Peetham Two',
-                Temple_Code__c = 'PTH-2',
-                Operational_Status__c = 'Active'
-            );
-            insert peetham;
-            Account t = TempleService.createTemple('Temple Two', 'TPL-2', peetham.Id, 'Devi', 'Active', null, null, null);
-            templeId = t.Id;
+            System.assertEquals(2, DevoteeService.searchDevotees('', templeId).size());
 
             Contact badConsent = new Contact(
                 RecordTypeId = DevoteeService.getDevoteeRecordTypeId(),
-                AccountId = peetham.Id,
+                AccountId = templeId,
                 LastName = 'InvalidConsent',
-                Email = 'badconsent@example.com',
+                MobilePhone = '9800000001',
                 Communication_Consent__c = false,
                 Email_Opt_In__c = true
             );
             Database.SaveResult sr = Database.insert(badConsent, false);
             System.assert(!sr.isSuccess(), 'Email Opt-In without master Communication Consent must be blocked.');
+
+            Contact noAccount = new Contact(
+                RecordTypeId = DevoteeService.getDevoteeRecordTypeId(),
+                LastName = 'MissingTemple',
+                Phone = '9800000099'
+            );
+            System.assert(!Database.insert(noAccount, false).isSuccess(), 'Devotee without Temple Account must fail.');
+
+            Contact phoneOnly = new Contact(
+                RecordTypeId = DevoteeService.getDevoteeRecordTypeId(),
+                Primary_Temple__c = templeId,
+                LastName = 'PhoneFallback',
+                Phone = '09800000088'
+            );
+            insert phoneOnly;
+            Contact insertedPhoneOnly = [SELECT AccountId, Normalized_Mobile__c, Temple_Mobile_Key__c FROM Contact WHERE Id = :phoneOnly.Id];
+            System.assertEquals(templeId, insertedPhoneOnly.AccountId);
+            System.assertEquals('9800000088', insertedPhoneOnly.Normalized_Mobile__c);
         }
 
         System.runAs(inventoryUser) {
             DevoteeService.DevoteeInput input = new DevoteeService.DevoteeInput();
             input.lastName = 'Blocked';
-            input.email = 'blocked@example.com';
+            input.mobilePhone = '9800000002';
             input.templeId = templeId;
             Boolean threw = false;
             try {
@@ -192,28 +229,6 @@ private class DevoteeServiceTest {
             }
             System.assert(threw, 'Inventory Manager without TC_Manage_Devotees must be denied.');
         }
-
-        // Shared family phone with differing last name without distinct email must raise ambiguous-match guard
-        System.runAs(peethamAdmin) {
-            DevoteeService.DevoteeInput primaryMember = new DevoteeService.DevoteeInput();
-            primaryMember.firstName = 'Suresh';
-            primaryMember.lastName = 'Nair';
-            primaryMember.phone = '+919811112222';
-            primaryMember.templeId = templeId;
-            DevoteeService.registerOrLinkDevotee(primaryMember);
-
-            DevoteeService.DevoteeInput familyOther = new DevoteeService.DevoteeInput();
-            familyOther.firstName = 'Kavya';
-            familyOther.lastName = 'Menon';
-            familyOther.phone = '9811112222';
-            familyOther.templeId = templeId;
-            Boolean blockedAmbiguous = false;
-            try {
-                DevoteeService.registerOrLinkDevotee(familyOther);
-            } catch (AuraHandledException ex) {
-                blockedAmbiguous = true;
-            }
-            System.assert(blockedAmbiguous, 'Differing name on shared phone without distinct email must require admin review.');
-        }
+        Test.stopTest();
     }
 }

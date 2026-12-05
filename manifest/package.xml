@@ -33,15 +33,18 @@
         <members>Contact.Family_Head__c</members>
         <members>Contact.Gotra__c</members>
         <members>Contact.Nakshatra__c</members>
+        <members>Contact.Normalized_Mobile__c</members>
         <members>Contact.Preferred_Language__c</members>
         <members>Contact.Primary_Temple__c</members>
         <members>Contact.Rashi__c</members>
         <members>Contact.Registration_Source__c</members>
         <members>Contact.SMS_WhatsApp_Opt_In__c</members>
+        <members>Contact.Temple_Mobile_Key__c</members>
         <name>CustomField</name>
     </types>
     <types>
         <members>Announcement__c</members>
+        <members>Contact</members>
         <members>Daily_Darshan_Stat__c</members>
         <members>Donation_Receipt__c</members>
         <members>Donation__c</members>
@@ -180,6 +183,7 @@
     <types>
         <members>Temple_Connect_Reports</members>
         <members>Temple_Connect_Reports/Devotee_Memberships_by_Temple</members>
+        <members>Temple_Connect_Reports/Devotees_by_Temple</members>
         <members>Temple_Connect_Reports/Donations_Summary_by_Temple</members>
         <members>Temple_Connect_Reports/Event_Registrations_by_Temple</members>
         <members>Temple_Connect_Reports/Expenses_Summary_by_Temple</members>

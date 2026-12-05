@@ -1,6 +1,7 @@
 /**
  * @description Atomically updates Inventory_Item__c.Current_Stock__c on Stock_Transaction__c insert
- *              and blocks transactions that would cause negative stock.
+ *              (once per transaction) across canonical + legacy types, prevents negative stock,
+ *              and shares transactions by Temple__c.
  */
 trigger StockTransactionTrigger on Stock_Transaction__c (after insert) {
     Set<Id> itemIds = new Set<Id>();
@@ -20,7 +21,14 @@ trigger StockTransactionTrigger on Stock_Transaction__c (after insert) {
         FOR UPDATE
     ]);
 
-    Set<String> outgoingTypes = new Set<String>{ 'Issued / Consumed', 'Issued', 'Consumed', 'Damaged' };
+    Set<String> alwaysDecreaseTypes = new Set<String>{
+        'Sale', 'Free Distribution', 'Wastage',
+        'Issued / Consumed', 'Issued', 'Consumed', 'Damaged'
+    };
+    Set<String> directionalTypes = new Set<String>{
+        'Adjustment', 'Stock Adjustment', 'Returned'
+    };
+
     for (Stock_Transaction__c tx : Trigger.new) {
         Inventory_Item__c item = itemsById.get(tx.Inventory_Item__c);
         if (item == null) {
@@ -29,7 +37,10 @@ trigger StockTransactionTrigger on Stock_Transaction__c (after insert) {
         Decimal currentVal = item.Current_Stock__c != null ? item.Current_Stock__c : 0;
         Decimal qty = tx.Quantity__c != null ? tx.Quantity__c : 0;
 
-        if (outgoingTypes.contains(tx.Transaction_Type__c)) {
+        Boolean isDecrease = alwaysDecreaseTypes.contains(tx.Transaction_Type__c)
+            || (directionalTypes.contains(tx.Transaction_Type__c) && tx.Adjustment_Direction__c == 'Decrease');
+
+        if (isDecrease) {
             if (currentVal - qty < 0) {
                 tx.addError('Insufficient stock. Current available stock is ' + currentVal);
                 continue;

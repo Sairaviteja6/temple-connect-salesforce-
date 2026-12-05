@@ -21,7 +21,7 @@ public with sharing class ExpenseService {
     @AuraEnabled(cacheable=true)
     public static List<Expense__c> getExpenses(Id templeId, String category) {
         String query =
-            'SELECT Id, Name, Temple__c, Temple__r.Name, Temple_Event__c, Temple_Event__r.Name, Expense_Category__c, Expense_Date__c, ' +
+            'SELECT Id, Name, Temple__c, Temple__r.Name, Expense_Category__c, Expense_Date__c, ' +
             'Amount__c, Payment_Mode__c, Vendor_Name__c, Invoice_Reference__c, Approval_Status__c, ' +
             'Approved_By__c, Approved_By__r.Name, Description__c ' +
             'FROM Expense__c WHERE Id != null';

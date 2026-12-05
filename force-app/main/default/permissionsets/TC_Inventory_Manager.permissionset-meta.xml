@@ -27,8 +27,11 @@
     <fieldPermissions><editable>true</editable><field>Inventory_Item__c.Low_Stock_Alert_Open__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Inventory_Item__c.Minimum_Stock_Level__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Inventory_Item__c.Opening_Stock__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Stock_Transaction__c.Adjustment_Direction__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Stock_Transaction__c.Notes__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Stock_Transaction__c.Recorded_By__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Stock_Transaction__c.Related_Expense__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Stock_Transaction__c.Sale_Amount__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Stock_Transaction__c.Total_Cost__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Stock_Transaction__c.Unit_Cost__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Stock_Transaction__c.Vendor_Name__c</field><readable>true</readable></fieldPermissions>

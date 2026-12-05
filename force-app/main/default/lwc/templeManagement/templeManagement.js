@@ -8,9 +8,18 @@ import getInternalUsers from '@salesforce/apex/TempleService.getInternalUsers';
 import createTempleWithClassification from '@salesforce/apex/TempleService.createTempleWithClassification';
 import createParentOrganization from '@salesforce/apex/TempleService.createParentOrganization';
 import updateTempleDetails from '@salesforce/apex/TempleService.updateTempleDetails';
-import getOrganizationRelationships from '@salesforce/apex/TempleService.getOrganizationRelationships';
-import linkOrganizationRelationship from '@salesforce/apex/TempleService.linkOrganizationRelationship';
+import ensureTempleSharingGroup from '@salesforce/apex/TempleService.ensureTempleSharingGroup';
+import assignEmployeeToTemple from '@salesforce/apex/TempleService.assignEmployeeToTemple';
+import syncAndVerifyTempleAccess from '@salesforce/apex/TempleService.syncAndVerifyTempleAccess';
 import getCurrentUserContext from '@salesforce/apex/DevoteeService.getCurrentUserContext';
+
+const PERMISSION_SET_OPTIONS = [
+    { label: 'Temple Admin (Full Temple Management)', value: 'TC_Temple_Admin' },
+    { label: 'Temple Accountant (Donations, Receipts, Expenses)', value: 'TC_Temple_Accountant' },
+    { label: 'Seva Coordinator (Sevas & Bookings)', value: 'TC_Seva_Coordinator' },
+    { label: 'Inventory Manager (Stock & Prasadam)', value: 'TC_Inventory_Manager' },
+    { label: 'Temple Staff / Volunteer', value: 'TC_Temple_Staff_Volunteer' }
+];
 
 const STATUS_OPTIONS = [
     { label: 'Active', value: 'Active' },
@@ -31,11 +40,11 @@ const COLUMNS = [
     { label: 'Relationship', fieldName: 'relationshipType' },
     { label: 'Location', fieldName: 'locationLabel' },
     { label: 'Verification', fieldName: 'verificationStatus' },
-    { label: 'Devotees', fieldName: 'activeMemberCount', type: 'number' },
     {
         type: 'action',
         typeAttributes: {
             rowActions: [
+                { label: 'Provision Employee', name: 'provision' },
                 { label: 'View Record', name: 'view' },
                 { label: 'Edit Details', name: 'edit' }
             ]
@@ -53,27 +62,15 @@ const ORG_COLUMNS = [
     { type: 'button', typeAttributes: { label: 'Open', name: 'view', variant: 'base' } }
 ];
 
-const REL_COLUMNS = [
-    { label: 'Rel #', fieldName: 'Name' },
-    { label: 'Managing Organization', fieldName: 'orgName' },
-    { label: 'Institution', fieldName: 'instName' },
-    { label: 'Relationship Type', fieldName: 'Relationship_Type__c' },
-    { label: 'Verification', fieldName: 'Verification_Status__c' },
-    { label: 'Active', fieldName: 'Is_Active__c', type: 'boolean' }
-];
-
 export default class TempleManagement extends NavigationMixin(LightningElement) {
     columns = COLUMNS;
     orgColumns = ORG_COLUMNS;
-    relColumns = REL_COLUMNS;
     temples = [];
     peethams = [];
-    relationships = [];
     users = [];
     userContext;
     wiredTemplesResult;
     wiredPeethamsResult;
-    wiredRelsResult;
 
     searchTerm = '';
     statusFilter = 'ALL';
@@ -83,11 +80,11 @@ export default class TempleManagement extends NavigationMixin(LightningElement) 
     showOrgModal = false;
     showCreateModal = false;
     showEditModal = false;
-    showRelModal = false;
+    showProvisionModal = false;
     newOrg = this.blankOrg();
     newTemple = this.blankTemple();
-    newRel = { organizationId: '', institutionId: '', relationshipType: 'Affiliated', verificationStatus: 'Verified', sourceUrl: '' };
     editTemple = {};
+    provisionForm = { templeId: '', templeName: '', userId: '', permissionSetNames: ['TC_Temple_Admin'] };
 
     @wire(getCurrentUserContext)
     wiredContext({ data }) {
@@ -114,12 +111,6 @@ export default class TempleManagement extends NavigationMixin(LightningElement) 
         } else if (result.error) {
             this.showToast('Error', this.extractError(result.error), 'error');
         }
-    }
-
-    @wire(getOrganizationRelationships, { organizationId: null, institutionId: null })
-    wiredRelationships(result) {
-        this.wiredRelsResult = result;
-        if (result.data) this.relationships = result.data;
     }
 
     blankOrg() {
@@ -173,15 +164,11 @@ export default class TempleManagement extends NavigationMixin(LightningElement) 
     get templeSelectOptions() {
         return (this.temples || []).map((t) => ({ label: `${t.name} (${t.templeCode})`, value: t.id }));
     }
-    get relationshipRows() {
-        return (this.relationships || []).map((r) => ({
-            ...r,
-            orgName: r.Organization__r?.Name || '',
-            instName: r.Institution__r?.Name || ''
-        }));
+    get permissionSetOptions() {
+        return PERMISSION_SET_OPTIONS;
     }
-    get hasRelationships() {
-        return this.relationships.length > 0;
+    get employeeUserOptions() {
+        return (this.users || []).map((u) => ({ label: u.name, value: u.id }));
     }
     get userOptions() {
         return [{ label: '-- Unassigned --', value: '' }, ...(this.users || []).map((u) => ({ label: u.name, value: u.id }))];
@@ -226,15 +213,16 @@ export default class TempleManagement extends NavigationMixin(LightningElement) 
         this.showOrgModal = true;
     }
 
-    openRelModal() {
-        this.newRel = {
-            organizationId: this.peethams[0]?.Id || '',
-            institutionId: this.temples[0]?.id || '',
-            relationshipType: 'Affiliated',
-            verificationStatus: 'Verified',
-            sourceUrl: ''
+    openProvisionModal(row) {
+        const defaultTempleId = row?.id || this.temples[0]?.id || '';
+        const foundTemple = (this.temples || []).find((t) => t.id === defaultTempleId);
+        this.provisionForm = {
+            templeId: defaultTempleId,
+            templeName: foundTemple?.name || '',
+            userId: this.users[0]?.id || '',
+            permissionSetNames: ['TC_Temple_Admin']
         };
-        this.showRelModal = true;
+        this.showProvisionModal = true;
     }
 
     openCreateModal() {
@@ -248,7 +236,9 @@ export default class TempleManagement extends NavigationMixin(LightningElement) 
     handleRowAction(event) {
         const actionName = event.detail.action.name;
         const row = event.detail.row;
-        if (actionName === 'view') {
+        if (actionName === 'provision') {
+            this.openProvisionModal(row);
+        } else if (actionName === 'view') {
             this[NavigationMixin.Navigate]({
                 type: 'standard__recordPage',
                 attributes: { recordId: row.id, objectApiName: 'Account', actionName: 'view' }
@@ -283,16 +273,22 @@ export default class TempleManagement extends NavigationMixin(LightningElement) 
         this.showOrgModal = false;
         this.showCreateModal = false;
         this.showEditModal = false;
-        this.showRelModal = false;
+        this.showProvisionModal = false;
     }
 
     handleOrgFieldChange(event) {
         const field = event.currentTarget.dataset.field;
         this.newOrg = { ...this.newOrg, [field]: event.detail.value };
     }
-    handleRelFieldChange(event) {
+    handleProvisionFieldChange(event) {
         const field = event.currentTarget.dataset.field;
-        this.newRel = { ...this.newRel, [field]: event.detail.value };
+        const value = event.detail.value;
+        const updated = { ...this.provisionForm, [field]: value };
+        if (field === 'templeId') {
+            const t = (this.temples || []).find((x) => x.id === value);
+            updated.templeName = t?.name || '';
+        }
+        this.provisionForm = updated;
     }
     handleCreateFieldChange(event) {
         const field = event.currentTarget.dataset.field;
@@ -328,7 +324,7 @@ export default class TempleManagement extends NavigationMixin(LightningElement) 
         }
         this.isSaving = true;
         try {
-            await createTempleWithClassification({
+            const templeId = await createTempleWithClassification({
                 name: this.newTemple.name,
                 templeCode: this.newTemple.templeCode,
                 parentPeethamId: this.newTemple.relationshipType === 'Independent' ? null : this.newTemple.parentPeethamId,
@@ -344,9 +340,10 @@ export default class TempleManagement extends NavigationMixin(LightningElement) 
                 primaryPhone: null,
                 primaryAdminId: this.newTemple.primaryAdminId || null
             });
-            this.showToast('Success', `${this.newTemple.name} has been registered.`, 'success');
+            await ensureTempleSharingGroup({ templeId });
+            this.showToast('Success', `${this.newTemple.name} registered and sharing group initialized.`, 'success');
             this.showCreateModal = false;
-            await Promise.all([refreshApex(this.wiredTemplesResult), refreshApex(this.wiredRelsResult)]);
+            await refreshApex(this.wiredTemplesResult);
         } catch (err) {
             this.showToast('Error', this.extractError(err), 'error');
         } finally {
@@ -354,19 +351,30 @@ export default class TempleManagement extends NavigationMixin(LightningElement) 
         }
     }
 
-    async handleCreateRel() {
-        if (!this.newRel.organizationId || !this.newRel.institutionId) {
-            this.showToast('Validation', 'Managing Organization and Institution are required.', 'warning');
+    async handleProvisionEmployee() {
+        if (!this.provisionForm.templeId || !this.provisionForm.userId || !this.provisionForm.permissionSetNames?.length) {
+            this.showToast('Validation', 'Temple, Employee User, and at least one Permission Set are required.', 'warning');
             return;
         }
         this.isSaving = true;
         try {
-            await linkOrganizationRelationship(this.newRel);
-            this.showToast('Linked', 'Organization relationship saved.', 'success');
-            this.showRelModal = false;
-            await Promise.all([refreshApex(this.wiredTemplesResult), refreshApex(this.wiredRelsResult)]);
+            const res = await assignEmployeeToTemple({
+                templeId: this.provisionForm.templeId,
+                userId: this.provisionForm.userId,
+                permissionSetNames: this.provisionForm.permissionSetNames
+            });
+            const verified = await syncAndVerifyTempleAccess({
+                templeId: this.provisionForm.templeId,
+                userId: this.provisionForm.userId
+            });
+            this.showToast(
+                'Employee Provisioned',
+                `Group ${res.groupDeveloperName} & Permission Sets assigned. Access verified: ${verified}.`,
+                'success'
+            );
+            this.showProvisionModal = false;
         } catch (err) {
-            this.showToast('Error', this.extractError(err), 'error');
+            this.showToast('Provisioning Error', this.extractError(err), 'error');
         } finally {
             this.isSaving = false;
         }

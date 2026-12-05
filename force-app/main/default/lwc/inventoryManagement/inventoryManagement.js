@@ -6,14 +6,14 @@ import getCurrentUserContext from '@salesforce/apex/DevoteeService.getCurrentUse
 import getInventoryItems from '@salesforce/apex/InventoryService.getInventoryItems';
 import getStockTransactions from '@salesforce/apex/InventoryService.getStockTransactions';
 import createInventoryItem from '@salesforce/apex/InventoryService.createInventoryItem';
-import recordStockTransaction from '@salesforce/apex/InventoryService.recordStockTransaction';
+import recordStockMovement from '@salesforce/apex/InventoryService.recordStockMovement';
 
 const CATEGORIES = [
     'Pooja Samagri', 'Prasadam Ingredients', 'Oil & Ghee', 'Flowers & Garlands',
     'Vessels & Equipment', 'Books & Publications', 'Maintenance Supplies', 'Other'
 ];
 const UOMS = ['Kg', 'Gram', 'Litre', 'Piece', 'Packet', 'Box', 'Bundle'];
-const TX_TYPES = ['Purchase / Received', 'Issued / Consumed', 'Adjustment'];
+const TX_TYPES = ['Purchase', 'Sale', 'Free Distribution', 'Wastage', 'Adjustment'];
 
 const ITEM_COLUMNS = [
     { label: 'Code', fieldName: 'Item_Code__c', initialWidth: 110 },
@@ -39,8 +39,10 @@ const TX_COLUMNS = [
     { label: 'Txn #', fieldName: 'Name', initialWidth: 110 },
     { label: 'Item', fieldName: 'itemName' },
     { label: 'Type', fieldName: 'Transaction_Type__c' },
-    { label: 'Quantity', fieldName: 'Quantity__c', type: 'number', initialWidth: 100 },
-    { label: 'Total Cost', fieldName: 'Total_Cost__c', type: 'currency', typeAttributes: { currencyCode: 'INR' }, initialWidth: 120 },
+    { label: 'Direction', fieldName: 'Adjustment_Direction__c', initialWidth: 100 },
+    { label: 'Quantity', fieldName: 'Quantity__c', type: 'number', initialWidth: 95 },
+    { label: 'Total Cost', fieldName: 'Total_Cost__c', type: 'currency', typeAttributes: { currencyCode: 'INR' }, initialWidth: 115 },
+    { label: 'Sale Amount', fieldName: 'Sale_Amount__c', type: 'currency', typeAttributes: { currencyCode: 'INR' }, initialWidth: 115 },
     { label: 'Vendor', fieldName: 'Vendor_Name__c' },
     { label: 'Date', fieldName: 'Transaction_Date__c', type: 'date' }
 ];
@@ -82,7 +84,36 @@ export default class InventoryManagement extends NavigationMixin(LightningElemen
     }
 
     blankTxForm() {
-        return { inventoryItemId: '', transactionType: 'Purchase / Received', quantity: 1, unitCost: '', vendorName: '', createExpense: true, notes: '' };
+        return {
+            inventoryItemId: '',
+            transactionType: 'Purchase',
+            quantity: 1,
+            unitCost: '',
+            saleAmount: '',
+            adjustmentDirection: 'Increase',
+            vendorName: '',
+            createExpense: true,
+            notes: ''
+        };
+    }
+
+    get isPurchaseTx() {
+        return this.txForm.transactionType === 'Purchase';
+    }
+
+    get isSaleTx() {
+        return this.txForm.transactionType === 'Sale';
+    }
+
+    get isAdjustmentTx() {
+        return this.txForm.transactionType === 'Adjustment';
+    }
+
+    get adjustmentDirectionOptions() {
+        return [
+            { label: 'Increase (+)', value: 'Increase' },
+            { label: 'Decrease (-)', value: 'Decrease' }
+        ];
     }
 
     get canManageInventory() {
@@ -214,18 +245,24 @@ export default class InventoryManagement extends NavigationMixin(LightningElemen
             this.showToast('Validation', 'Item and positive Quantity are required.', 'warning');
             return;
         }
+        if (this.isSaleTx && (this.txForm.saleAmount === '' || this.txForm.saleAmount === null || Number(this.txForm.saleAmount) <= 0)) {
+            this.showToast('Validation', 'Positive Sale Amount is required for Prasadam / Counter Sale.', 'warning');
+            return;
+        }
         this.isSaving = true;
         try {
-            await recordStockTransaction({
+            await recordStockMovement({
                 inventoryItemId: this.txForm.inventoryItemId,
                 transactionType: this.txForm.transactionType,
                 quantity: Number(this.txForm.quantity),
-                unitCost: this.txForm.unitCost ? Number(this.txForm.unitCost) : null,
-                vendorName: this.txForm.vendorName,
+                unitCost: this.isPurchaseTx && this.txForm.unitCost ? Number(this.txForm.unitCost) : null,
+                saleAmount: this.isSaleTx && this.txForm.saleAmount ? Number(this.txForm.saleAmount) : null,
+                adjustmentDirection: this.isAdjustmentTx ? this.txForm.adjustmentDirection : null,
+                vendorName: this.isPurchaseTx ? this.txForm.vendorName : null,
                 notes: this.txForm.notes,
-                createExpense: Boolean(this.txForm.createExpense)
+                createExpense: this.isPurchaseTx ? Boolean(this.txForm.createExpense) : false
             });
-            this.showToast('Posted', 'Stock transaction recorded.', 'success');
+            this.showToast('Posted', `${this.txForm.transactionType} movement recorded.`, 'success');
             this.showTxModal = false;
             await this.loadData();
         } catch (err) {

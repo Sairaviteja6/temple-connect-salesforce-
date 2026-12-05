@@ -1,5 +1,5 @@
 import { LightningElement, wire } from 'lwc';
-import { NavigationMixin } from 'lightning/navigation';
+import { NavigationMixin, CurrentPageReference } from 'lightning/navigation';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import getAccessibleTemples from '@salesforce/apex/TempleService.getAccessibleTemples';
 import searchDevotees from '@salesforce/apex/DevoteeService.searchDevotees';
@@ -55,6 +55,7 @@ const BOOKING_COLUMNS = [
         type: 'action',
         typeAttributes: {
             rowActions: [
+                { label: 'Confirm Booking', name: 'confirm' },
                 { label: 'Mark Completed', name: 'complete' },
                 { label: 'Cancel Booking', name: 'cancel' },
                 { label: 'Open Record', name: 'view' }
@@ -84,6 +85,30 @@ export default class SevaManagement extends NavigationMixin(LightningElement) {
     sevaForm = this.blankSevaForm();
     slotForm = { sevaId: '', slotDate: new Date().toISOString().slice(0, 10), slotLabel: '07:00 AM - 08:00 AM (Morning)', capacity: 20 };
     bookForm = this.blankBookForm();
+    preselectedDevoteeId = '';
+
+    @wire(CurrentPageReference)
+    wiredPageRef(pageRef) {
+        const state = pageRef?.state || {};
+        if (state.c__templeId || state.c__devoteeId) {
+            if (state.c__templeId) {
+                this.templeFilter = state.c__templeId;
+            }
+            this.preselectedDevoteeId = state.c__devoteeId || '';
+            this.loadDevotees(state.c__templeId || null);
+            this.loadData().then(() => {
+                if (this.preselectedDevoteeId) {
+                    this.bookForm = {
+                        ...this.blankBookForm(),
+                        sevaId: this.sevas[0]?.Id || '',
+                        devoteeId: this.preselectedDevoteeId,
+                        slotId: ''
+                    };
+                    this.showBookModal = true;
+                }
+            });
+        }
+    }
 
     @wire(getCurrentUserContext)
     wiredCtx({ data }) {
@@ -177,9 +202,12 @@ export default class SevaManagement extends NavigationMixin(LightningElement) {
         }));
     }
 
-    async loadDevotees() {
+    async loadDevotees(templeIdOverride) {
         try {
-            this.devotees = await searchDevotees({ searchTerm: '', templeId: null });
+            const tId = templeIdOverride !== undefined
+                ? templeIdOverride
+                : (this.templeFilter === 'ALL' ? null : this.templeFilter);
+            this.devotees = await searchDevotees({ searchTerm: '', templeId: tId });
         } catch (err) {
             // ignore
         }
@@ -203,6 +231,7 @@ export default class SevaManagement extends NavigationMixin(LightningElement) {
 
     handleTempleFilterChange(event) {
         this.templeFilter = event.detail.value;
+        this.loadDevotees();
         this.loadData();
     }
 
@@ -223,7 +252,12 @@ export default class SevaManagement extends NavigationMixin(LightningElement) {
     }
 
     openBookModal() {
-        this.bookForm = { ...this.blankBookForm(), sevaId: this.sevas[0]?.Id || '', slotId: '' };
+        this.bookForm = {
+            ...this.blankBookForm(),
+            sevaId: this.sevas[0]?.Id || '',
+            devoteeId: this.preselectedDevoteeId || '',
+            slotId: ''
+        };
         this.showBookModal = true;
     }
 
@@ -310,7 +344,7 @@ export default class SevaManagement extends NavigationMixin(LightningElement) {
                     quantity: Number(this.bookForm.quantity),
                     assignedPriestName: this.bookForm.assignedPriestName,
                     sankalpamNotes: this.bookForm.sankalpamNotes,
-                    initialStatus: 'Confirmed'
+                    initialStatus: 'Requested'
                 });
             } else {
                 await bookSeva({
@@ -323,7 +357,7 @@ export default class SevaManagement extends NavigationMixin(LightningElement) {
                     sankalpamNotes: this.bookForm.sankalpamNotes
                 });
             }
-            this.showToast('Confirmed', 'Seva booking confirmed.', 'success');
+            this.showToast('Requested', 'Seva booking requested.', 'success');
             this.showBookModal = false;
             await this.loadData();
         } catch (err) {
@@ -357,13 +391,19 @@ export default class SevaManagement extends NavigationMixin(LightningElement) {
     async handleBookingRowAction(event) {
         const action = event.detail.action.name;
         const row = event.detail.row;
-        if (action === 'complete' || action === 'cancel') {
+        const statusMap = {
+            confirm: 'Confirmed',
+            complete: 'Completed',
+            cancel: 'Cancelled'
+        };
+        if (statusMap[action]) {
             try {
+                const newStatus = statusMap[action];
                 await updateBookingStatus({
                     bookingId: row.Id,
-                    newStatus: action === 'complete' ? 'Completed' : 'Cancelled'
+                    newStatus
                 });
-                this.showToast('Updated', 'Booking status updated.', 'success');
+                this.showToast('Updated', `Booking marked ${newStatus}.`, 'success');
                 await this.loadData();
             } catch (err) {
                 this.showToast('Error', this.extractError(err), 'error');

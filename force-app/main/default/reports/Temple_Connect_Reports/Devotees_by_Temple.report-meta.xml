@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Report xmlns="http://soap.sforce.com/soap/04/metadata">
+    <columns><field>FIRST_NAME</field></columns>
+    <columns><field>LAST_NAME</field></columns>
+    <columns><field>PHONE3</field></columns>
+    <columns><field>Contact.Normalized_Mobile__c</field></columns>
+    <columns><field>Contact.Temple_Mobile_Key__c</field></columns>
+    <format>Summary</format>
+    <groupingsDown><dateGranularity>Day</dateGranularity><field>ACCOUNT.NAME</field><sortOrder>Asc</sortOrder></groupingsDown>
+    <name>Devotees by Temple</name>
+    <reportType>ContactList</reportType>
+    <scope>organization</scope>
+    <showDetails>true</showDetails>
+    <timeFrameFilter>
+        <dateColumn>CREATED_DATE</dateColumn>
+        <interval>INTERVAL_CUSTOM</interval>
+    </timeFrameFilter>
+</Report>

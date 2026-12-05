@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<CustomField xmlns="http://soap.sforce.com/soap/04/metadata">
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Transaction_Type__c</fullName>
     <label>Transaction Type</label>
     <required>true</required>
@@ -9,17 +9,20 @@
         <restricted>true</restricted>
         <valueSetDefinition>
             <sorted>false</sorted>
+            <value><fullName>Purchase</fullName><default>true</default><label>Purchase</label></value>
+            <value><fullName>Sale</fullName><default>false</default><label>Sale</label></value>
+            <value><fullName>Free Distribution</fullName><default>false</default><label>Free Distribution</label></value>
+            <value><fullName>Wastage</fullName><default>false</default><label>Wastage</label></value>
+            <value><fullName>Adjustment</fullName><default>false</default><label>Adjustment</label></value>
             <value><fullName>Opening</fullName><default>false</default><label>Opening</label></value>
             <value><fullName>Opening Stock</fullName><default>false</default><label>Opening Stock</label></value>
-            <value><fullName>Purchase / Received</fullName><default>true</default><label>Purchase / Received</label></value>
-            <value><fullName>Purchase</fullName><default>false</default><label>Purchase</label></value>
+            <value><fullName>Purchase / Received</fullName><default>false</default><label>Purchase / Received</label></value>
             <value><fullName>Received</fullName><default>false</default><label>Received</label></value>
             <value><fullName>Issued / Consumed</fullName><default>false</default><label>Issued / Consumed</label></value>
             <value><fullName>Issued</fullName><default>false</default><label>Issued</label></value>
             <value><fullName>Consumed</fullName><default>false</default><label>Consumed</label></value>
             <value><fullName>Damaged</fullName><default>false</default><label>Damaged</label></value>
             <value><fullName>Returned</fullName><default>false</default><label>Returned</label></value>
-            <value><fullName>Adjustment</fullName><default>false</default><label>Adjustment</label></value>
             <value><fullName>Stock Adjustment</fullName><default>false</default><label>Stock Adjustment</label></value>
         </valueSetDefinition>
     </valueSet>

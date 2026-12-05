@@ -25,7 +25,9 @@ const COLUMNS = [
         type: 'action',
         typeAttributes: {
             rowActions: [
+                { label: 'Submit', name: 'submit' },
                 { label: 'Approve', name: 'approve' },
+                { label: 'Reject', name: 'reject' },
                 { label: 'Mark Paid', name: 'paid' },
                 { label: 'Open Record', name: 'view' }
             ]
@@ -150,7 +152,15 @@ export default class ExpenseManagement extends NavigationMixin(LightningElement)
         this.form = { ...this.form, [field]: event.detail.value };
     }
 
-    async handleSaveExpense() {
+    handleSaveDraft() {
+        return this.saveExpenseWithStatus('Draft');
+    }
+
+    handleSaveExpense() {
+        return this.saveExpenseWithStatus('Submitted');
+    }
+
+    async saveExpenseWithStatus(approvalStatus) {
         if (!this.form.templeId || !this.form.amount || Number(this.form.amount) <= 0) {
             this.showToast('Validation', 'Temple and positive Amount are required.', 'warning');
             return;
@@ -161,10 +171,10 @@ export default class ExpenseManagement extends NavigationMixin(LightningElement)
                 input: {
                     ...this.form,
                     amount: Number(this.form.amount),
-                    approvalStatus: 'Submitted'
+                    approvalStatus
                 }
             });
-            this.showToast('Success', 'Expense recorded.', 'success');
+            this.showToast('Success', `Expense saved as ${approvalStatus}.`, 'success');
             this.showCreateModal = false;
             await this.loadExpenses();
         } catch (err) {
@@ -177,13 +187,20 @@ export default class ExpenseManagement extends NavigationMixin(LightningElement)
     async handleRowAction(event) {
         const action = event.detail.action.name;
         const row = event.detail.row;
-        if (action === 'approve' || action === 'paid') {
+        const statusMap = {
+            submit: 'Submitted',
+            approve: 'Approved',
+            reject: 'Rejected',
+            paid: 'Paid'
+        };
+        if (statusMap[action]) {
             try {
+                const newStatus = statusMap[action];
                 await updateExpenseStatus({
                     expenseId: row.Id,
-                    newStatus: action === 'approve' ? 'Approved' : 'Paid'
+                    newStatus
                 });
-                this.showToast('Updated', `Expense marked ${action === 'approve' ? 'Approved' : 'Paid'}.`, 'success');
+                this.showToast('Updated', `Expense marked ${newStatus}.`, 'success');
                 await this.loadExpenses();
             } catch (err) {
                 this.showToast('Error', this.extractError(err), 'error');

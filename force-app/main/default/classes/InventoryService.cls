@@ -1,5 +1,6 @@
 /**
- * @description Service class for Temple Inventory Items, Stock Movements, and Low-Stock Alerts.
+ * @description Service class for Temple Inventory Items, canonical Prasadam/Stock movements
+ *              (Purchase, Sale, Free Distribution, Wastage, Adjustment), and Low-Stock Alerts.
  */
 public with sharing class InventoryService {
     @AuraEnabled(cacheable=true)
@@ -24,8 +25,8 @@ public with sharing class InventoryService {
         if (templeId != null) {
             return [
                 SELECT Id, Name, Inventory_Item__c, Inventory_Item__r.Name, Temple__c, Temple__r.Name,
-                       Transaction_Type__c, Quantity__c, Unit_Cost__c, Total_Cost__c,
-                       Transaction_Date__c, Vendor_Name__c, Notes__c
+                       Transaction_Type__c, Adjustment_Direction__c, Quantity__c, Unit_Cost__c, Total_Cost__c,
+                       Sale_Amount__c, Related_Expense__c, Transaction_Date__c, Vendor_Name__c, Notes__c
                 FROM Stock_Transaction__c
                 WHERE Temple__c = :templeId
                 WITH USER_MODE
@@ -35,8 +36,8 @@ public with sharing class InventoryService {
         }
         return [
             SELECT Id, Name, Inventory_Item__c, Inventory_Item__r.Name, Temple__c, Temple__r.Name,
-                   Transaction_Type__c, Quantity__c, Unit_Cost__c, Total_Cost__c,
-                   Transaction_Date__c, Vendor_Name__c, Notes__c
+                   Transaction_Type__c, Adjustment_Direction__c, Quantity__c, Unit_Cost__c, Total_Cost__c,
+                   Sale_Amount__c, Related_Expense__c, Transaction_Date__c, Vendor_Name__c, Notes__c
             FROM Stock_Transaction__c
             WITH USER_MODE
             ORDER BY Transaction_Date__c DESC, CreatedDate DESC
@@ -80,17 +81,41 @@ public with sharing class InventoryService {
         TempleSharingService.shareByTemple(dec.getRecords(), 'Inventory_Item__Share', 'Temple__c');
 
         if (openQty > 0) {
-            recordStockTransaction(itemId, 'Opening', openQty, null, null, 'Initial opening stock', false);
+            recordStockMovement(itemId, 'Opening', openQty, null, null, null, null, 'Initial opening stock', false);
         }
         return (Inventory_Item__c) dec.getRecords()[0];
     }
 
-    @AuraEnabled
+    /**
+     * @description Compatibility overload for 7-parameter callers.
+     */
     public static Stock_Transaction__c recordStockTransaction(
         Id inventoryItemId,
         String transactionType,
         Decimal quantity,
         Decimal unitCost,
+        String vendorName,
+        String notes,
+        Boolean createExpense
+    ) {
+        return recordStockMovement(
+            inventoryItemId, transactionType, quantity, unitCost, null, 'Increase', vendorName, notes, createExpense
+        );
+    }
+
+    /**
+     * @description Records Purchase, Sale, Free Distribution, Wastage, or Adjustment (Increase/Decrease).
+     *              Purchase optionally creates a linked Expense__c; Sale records Sale_Amount__c cleanly
+     *              without creating a Donation__c; Free Distribution & Wastage record zero revenue.
+     */
+    @AuraEnabled
+    public static Stock_Transaction__c recordStockMovement(
+        Id inventoryItemId,
+        String transactionType,
+        Decimal quantity,
+        Decimal unitCost,
+        Decimal saleAmount,
+        String adjustmentDirection,
         String vendorName,
         String notes,
         Boolean createExpense
@@ -112,12 +137,21 @@ public with sharing class InventoryService {
         if (items.isEmpty()) {
             throw new AuraHandledException('Inventory item not found or inaccessible.');
         }
+        TempleSharingService.assertTempleAccess(items[0].Temple__c);
 
-        Decimal totalCost = unitCost != null ? unitCost * quantity : null;
+        Set<String> purchaseTypes = new Set<String>{ 'Purchase', 'Purchase / Received', 'Received' };
+        Boolean isPurchase = purchaseTypes.contains(transactionType);
+        Boolean isSale = (transactionType == 'Sale');
+        Boolean isAdjustment = (transactionType == 'Adjustment' || transactionType == 'Stock Adjustment' || transactionType == 'Returned');
+
+        if (isSale && (saleAmount == null || saleAmount <= 0)) {
+            throw new AuraHandledException('Positive Sale Amount is required when recording a Prasadam/Inventory Sale.');
+        }
+
+        Decimal totalCost = (isPurchase && unitCost != null) ? unitCost * quantity : null;
         Id relatedExpenseId = null;
-        Set<String> purchaseTypes = new Set<String>{ 'Purchase / Received', 'Purchase', 'Received' };
         if (createExpense == true
-            && purchaseTypes.contains(transactionType)
+            && isPurchase
             && totalCost != null
             && totalCost > 0
             && FeatureManagement.checkPermission('TC_Manage_Financials')) {
@@ -134,15 +168,24 @@ public with sharing class InventoryService {
             relatedExpenseId = exp.Id;
         }
 
+        String effDirection = null;
+        if (isAdjustment) {
+            effDirection = (adjustmentDirection == 'Decrease') ? 'Decrease' : 'Increase';
+        }
+
+        Decimal effSaleAmount = isSale ? saleAmount : (transactionType == 'Free Distribution' || transactionType == 'Wastage' ? 0 : null);
+
         Stock_Transaction__c tx = new Stock_Transaction__c(
             Inventory_Item__c = items[0].Id,
             Temple__c = items[0].Temple__c,
             Transaction_Type__c = transactionType,
+            Adjustment_Direction__c = effDirection,
             Quantity__c = quantity,
-            Unit_Cost__c = unitCost,
+            Unit_Cost__c = isPurchase ? unitCost : null,
             Total_Cost__c = totalCost,
+            Sale_Amount__c = effSaleAmount,
             Transaction_Date__c = System.now(),
-            Vendor_Name__c = vendorName,
+            Vendor_Name__c = isPurchase ? vendorName : null,
             Related_Expense__c = relatedExpenseId,
             Recorded_By__c = UserInfo.getUserId(),
             Notes__c = notes

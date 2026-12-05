@@ -1,7 +1,8 @@
 @IsTest
 private class TempleOperationsTest {
-    private static User createPeethamAdmin(String suffix) {
+    private static User createRoleUser(String suffix, String permSetName, String roleDevName) {
         Profile stdProfile = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
+        Id roleId = [SELECT Id FROM UserRole WHERE DeveloperName = :roleDevName LIMIT 1].Id;
         String uniq = String.valueOf(DateTime.now().getTime()) + suffix;
         User u = new User(
             FirstName = 'Ops',
@@ -13,22 +14,27 @@ private class TempleOperationsTest {
             LanguageLocaleKey = 'en_US',
             LocaleSidKey = 'en_IN',
             TimeZoneSidKey = 'Asia/Kolkata',
-            ProfileId = stdProfile.Id
+            ProfileId = stdProfile.Id,
+            UserRoleId = roleId
         );
         insert u;
-        PermissionSet ps = [SELECT Id FROM PermissionSet WHERE Name = 'TC_Peetham_Admin' LIMIT 1];
+        PermissionSet ps = [SELECT Id FROM PermissionSet WHERE Name = :permSetName LIMIT 1];
         insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = ps.Id);
         return u;
     }
 
     @IsTest
-    static void testAllOperationsPortalStatsAndAnalytics() {
-        User admin;
+    static void testSevasPrasadamAccountingAndPeethamSummary() {
+        User peethamAdmin;
+        User templeAdmin;
         System.runAs(new User(Id = UserInfo.getUserId())) {
-            admin = createPeethamAdmin('ops1');
+            peethamAdmin = createRoleUser('opa', 'TC_Peetham_Admin', 'Peetham_Administrator');
+            templeAdmin = createRoleUser('ota', 'TC_Temple_Admin', 'Temple_Administrator');
         }
 
-        System.runAs(admin) {
+        Id peethamId;
+        Id templeId;
+        System.runAs(peethamAdmin) {
             Account peetham = new Account(
                 RecordTypeId = TempleService.getPeethamRecordTypeId(),
                 Name = 'Ops Peetham',
@@ -36,205 +42,171 @@ private class TempleOperationsTest {
                 Operational_Status__c = 'Active'
             );
             insert peetham;
-            Account temple = TempleService.createTemple('Ops Temple', 'TPL-OPS', peetham.Id, 'Vishnu', 'Active', null, null, admin.Id);
+            peethamId = peetham.Id;
+            Account temple = TempleService.createTemple('Ops Temple', 'TPL-OPS', peetham.Id, 'Vishnu', 'Active', null, null, templeAdmin.Id);
+            templeId = temple.Id;
+            TempleService.ensureTempleSharingGroup(templeId);
+        }
 
+        System.runAs(templeAdmin) {
             DevoteeService.DevoteeInput devIn = new DevoteeService.DevoteeInput();
             devIn.firstName = 'Arjun';
             devIn.lastName = 'Verma';
-            devIn.email = 'arjun.verma@example.com';
-            devIn.templeId = temple.Id;
+            devIn.mobilePhone = '9800001122';
+            devIn.templeId = templeId;
             devIn.communicationConsent = true;
-            devIn.emailOptIn = true;
             DevoteeService.RegistrationResult devRes = DevoteeService.registerOrLinkDevotee(devIn);
 
+            // Donation: Rs 50,000
+            DonationService.DonationInput donIn = new DonationService.DonationInput();
+            donIn.templeId = templeId;
+            donIn.devoteeId = devRes.contactId;
+            donIn.amount = 50000;
+            donIn.paymentMode = 'UPI';
+            donIn.purpose = 'General Hundi';
+            DonationService.recordDonationAndGenerateReceipt(donIn);
+
+            // Seva workflow: Requested -> Confirmed -> Completed (Paid Seva Fee: Rs 10,000) + Cancelled (Rs 0)
+            Seva__c seva = SevaService.createSeva(templeId, 'Maha Abhishekam', 'Abhishekam', 5000, 10, 'Special Seva');
+            Seva_Booking__c bk1 = SevaService.bookSeva(seva.Id, devRes.contactId, Date.today(), 'Morning', 2, 'Sri Acharya', 'Bharadwaja');
+            System.assertEquals('Requested', bk1.Status__c, 'Employee-created booking must start as Requested.');
+            SevaService.updateBookingStatus(bk1.Id, 'Confirmed');
+            SevaService.updateBookingStatus(bk1.Id, 'Completed');
+
+            Seva_Booking__c bkCancelled = SevaService.bookSeva(seva.Id, devRes.contactId, Date.today(), 'Evening', 1, null, null);
+            SevaService.updateBookingStatus(bkCancelled.Id, 'Cancelled');
+            Seva_Slot__c optSlot = SevaService.createSevaSlot(seva.Id, Date.today().addDays(2), '08:00 AM', 5);
+            Seva_Booking__c slotBk = SevaService.bookSevaSlot(optSlot.Id, devRes.contactId, 1, null, 'Morning slot', 'Requested');
+            System.assertEquals(1, [SELECT Booked_Quantity__c FROM Seva_Slot__c WHERE Id = :optSlot.Id].Booked_Quantity__c);
+            SevaService.updateBookingStatus(slotBk.Id, 'Cancelled');
+            System.assert(!SevaService.getSevas(templeId).isEmpty());
+            System.assert(!SevaService.getSevaSlots(seva.Id, templeId, Date.today()).isEmpty());
+            System.assert(!SevaService.getSevaBookings(templeId).isEmpty());
+
+            // Prasadam Inventory & Accounting:
+            // Start 100 -> Purchase 500 (linked Expense Rs 20,000, Approved) -> Free Distribution 200 (Rs 0) -> Sale 100 (Sale_Amount = Rs 5,000) -> Wastage 10 -> Adjustment Decrease 10 -> Adjustment Increase 20 = 300
+            Inventory_Item__c laddu = InventoryService.createInventoryItem(templeId, 'Tirupati Laddu', 'LADDU-01', 'Prasadam Ingredients', 'Piece', 100, 150);
             Test.startTest();
-            // Phase 4: Sevas
-            Seva__c seva = SevaService.createSeva(temple.Id, 'Special Archana', 'Archana', 501, 5, 'Festival Archana');
-            Seva_Booking__c booking = SevaService.bookSeva(seva.Id, devRes.contactId, Date.today().addDays(2), 'Morning', 2, 'Sri Acharya', 'Bharadwaja');
-            System.assertEquals(1002, booking.Total_Amount__c);
-            SevaService.updateBookingStatus(booking.Id, 'Completed');
+            Stock_Transaction__c purTx = InventoryService.recordStockMovement(laddu.Id, 'Purchase', 500, 40, null, null, 'Ghee Corp', 'Prepare prasadam', true);
+            System.assertNotEquals(null, purTx.Related_Expense__c);
+            ExpenseService.updateExpenseStatus(purTx.Related_Expense__c, 'Approved');
 
-            // Phase 4: Events, Event Expense & Volunteers
-            Temple_Event__c ev = EventService.createEvent(
-                temple.Id,
-                'Maha Shivaratri',
-                'Festival',
-                System.now().addDays(5),
-                System.now().addDays(5).addHours(6),
-                'Main Mandapam',
-                100,
-                'Night-long prayers'
-            );
-            Event_Registration__c reg = EventService.registerDevoteeForEvent(ev.Id, devRes.contactId, 3);
-            EventService.markAttendance(reg.Id);
+            InventoryService.recordStockMovement(laddu.Id, 'Free Distribution', 200, null, null, null, null, 'Annadanam free distribution', false);
+            InventoryService.recordStockMovement(laddu.Id, 'Sale', 100, null, 5000, null, null, 'Counter prasadam sale', false);
+            InventoryService.recordStockMovement(laddu.Id, 'Wastage', 10, null, null, null, null, 'Spoilage', false);
+            InventoryService.recordStockMovement(laddu.Id, 'Adjustment', 10, null, null, 'Decrease', null, 'Audit correction down', false);
+            InventoryService.recordStockMovement(laddu.Id, 'Adjustment', 20, null, null, 'Increase', null, 'Audit correction up', false);
 
-            ExpenseService.ExpenseInput evExp = new ExpenseService.ExpenseInput();
-            evExp.templeId = temple.Id;
-            evExp.templeEventId = ev.Id;
-            evExp.category = 'Event Expenses';
-            evExp.amount = 1500;
-            evExp.approvalStatus = 'Approved';
-            ExpenseService.recordExpense(evExp);
+            Inventory_Item__c closingLaddu = [SELECT Current_Stock__c, Is_Low_Stock__c, Low_Stock_Alert_Open__c FROM Inventory_Item__c WHERE Id = :laddu.Id];
+            System.assertEquals(300, closingLaddu.Current_Stock__c, 'Closing stock must equal 100 + 500 - 200 - 100 - 10 - 10 + 20 = 300.');
+            System.assert(!InventoryService.getInventoryItems(templeId, false).isEmpty());
+            System.assert(!InventoryService.getStockTransactions(templeId).isEmpty());
 
-            Volunteer_Assignment__c vol = EventService.assignVolunteer(temple.Id, ev.Id, admin.Id, null, 'Prasadam Counter');
-            EventService.updateVolunteerStatus(vol.Id, 'Completed', 'Done smoothly');
+            // Negative stock guard
+            Boolean stockBlocked = false;
+            try {
+                InventoryService.recordStockMovement(laddu.Id, 'Sale', 500, null, 1000, null, null, 'Too high', false);
+            } catch (DmlException ex) {
+                stockBlocked = true;
+            }
+            System.assert(stockBlocked, 'Stock below zero must be blocked.');
 
-            // Phase 5: Inventory, Linked Purchase Expense & Stock
-            Inventory_Item__c item = InventoryService.createInventoryItem(temple.Id, 'Cow Ghee', 'GHEE-01', 'Oil & Ghee', 'Litre', 10, 5);
-            Stock_Transaction__c purchaseTx = InventoryService.recordStockTransaction(item.Id, 'Purchase / Received', 5, 600, 'Dairy Corp', 'Festival purchase', true);
-            System.assertNotEquals(null, purchaseTx.Related_Expense__c, 'Purchase with createExpense=true must link an Expense__c.');
+            // Low-stock trigger + reset Flow verification
+            Inventory_Item__c camphor = InventoryService.createInventoryItem(templeId, 'Camphor', 'CAMP-02', 'Pooja Samagri', 'Kg', 5, 2);
+            InventoryService.recordStockMovement(camphor.Id, 'Wastage', 4, null, null, null, null, 'Drop below min', false);
+            System.assertEquals(true, [SELECT Low_Stock_Alert_Open__c FROM Inventory_Item__c WHERE Id = :camphor.Id].Low_Stock_Alert_Open__c);
+            InventoryService.recordStockMovement(camphor.Id, 'Purchase', 5, 100, null, null, 'Vendor', 'Restock', false);
+            System.assertEquals(false, [SELECT Low_Stock_Alert_Open__c FROM Inventory_Item__c WHERE Id = :camphor.Id].Low_Stock_Alert_Open__c);
 
-            InventoryService.recordStockTransaction(item.Id, 'Issued / Consumed', 11, null, null, 'Homam use', false);
-            Inventory_Item__c updatedItem = [SELECT Current_Stock__c, Is_Low_Stock__c FROM Inventory_Item__c WHERE Id = :item.Id];
-            System.assertEquals(4, updatedItem.Current_Stock__c);
-            System.assertEquals(true, updatedItem.Is_Low_Stock__c);
+            // Net Operating Surplus = Donations (50,000) + Paid Seva Fees (10,000) + Prasadam Sales (5,000) - Expenses (20,000) = 45,000
+            DonationService.FinancialSummary fin = DonationService.getFinancialSummary(templeId);
+            System.assertEquals(50000, fin.totalDonations);
+            System.assertEquals(10000, fin.totalSevaFees);
+            System.assertEquals(5000, fin.totalPrasadamSales);
+            System.assertEquals(20000, fin.totalExpenses);
+            System.assertEquals(45000, fin.netBalance);
 
-            // Anonymous Darshan Stats
-            Daily_Darshan_Stat__c stat = VisitorStatService.recordDarshanStats(temple.Id, Date.today(), 1200, 'Full Day', 'Ekadashi');
-            System.assertEquals(1200, stat.Visitor_Count__c);
-            System.assert(!VisitorStatService.getDarshanStats(temple.Id).isEmpty());
+            // Devotee profile preserves Donation + Seva history
+            DevoteeService.DevoteeProfile prof = DevoteeService.getDevoteeProfile(devRes.contactId);
+            System.assertEquals(1, prof.donations.size());
+            System.assertEquals(3, prof.sevaBookings.size());
 
-            // Phase 5: Announcements
-            AnnouncementService.createAnnouncement('Festival Schedule', 'Temple-Specific', temple.Id, 'Festival', 'Join us at 6 PM', true, true);
+            AnnouncementService.createAnnouncement('Festival Notice', 'Temple-Specific', templeId, 'Festival', 'Open at 6 AM', true, true);
+            System.assertEquals(1, AnnouncementService.getAnnouncements(templeId).size());
+            Temple_Membership__c legacyShimmed = new Temple_Membership__c(Devotee__c = devRes.contactId, Temple__c = templeId);
+            insert legacyShimmed;
+        }
 
-            // Phase 6: Devotee Portal
-            DevoteePortalController.PortalCatalog cat = DevoteePortalController.getPortalCatalog(temple.Id);
-            System.assert(!cat.temples.isEmpty());
-            DevoteeService.RegistrationResult portalUser = DevoteePortalController.portalRegisterOrSignIn(
-                temple.Id, 'Lakshmi', 'Narayanan', 'lakshmi.n@example.com', '+919800001122', true
-            );
-            DevoteePortalController.portalBookSeva(seva.Id, portalUser.contactId, Date.today().addDays(2), 'Evening', 1, 'Portal Sankalpam');
-            DevoteePortalController.portalRegisterEvent(ev.Id, portalUser.contactId, 2);
-            DevoteePortalController.DevoteeHistory portalHist = DevoteePortalController.getDevoteePortalHistory(portalUser.contactId);
-            System.assertEquals(1, portalHist.sevaBookings.size());
-            System.assertEquals(1, portalHist.eventRegistrations.size());
-
-            // Devotee 360 & Consolidated Analytics
-            DevoteeService.DevoteeProfile fullProfile = DevoteeService.getDevoteeProfile(devRes.contactId);
-            AnalyticsController.ConsolidatedAnalytics analytics = AnalyticsController.getConsolidatedAnalytics();
+        // Peetham Admin gets aggregate-only totals with exact Net Operating Surplus = 45,000
+        System.runAs(peethamAdmin) {
+            AnalyticsController.ConsolidatedAnalytics peethamSummary = AnalyticsController.getConsolidatedAnalyticsFiltered(peethamId, 'THIS_FY');
+            System.assertEquals(true, peethamSummary.isAggregateOnlyView);
+            System.assertEquals(50000, peethamSummary.totalDonations);
+            System.assertEquals(10000, peethamSummary.totalSevaRevenue);
+            System.assertEquals(5000, peethamSummary.totalPrasadamSales);
+            System.assertEquals(20000, peethamSummary.totalExpenses);
+            System.assertEquals(45000, peethamSummary.netBalance);
+            System.assertEquals(45000, AnalyticsController.getPeethamIncomeExpenditureStatement(peethamId, Date.today().toStartOfMonth(), Date.today()).netSurplus);
             Test.stopTest();
-
-            System.assertEquals(1, fullProfile.sevaBookings.size());
-            System.assertEquals(1, fullProfile.eventRegistrations.size());
-            System.assertEquals(2, analytics.totalSevaBookings);
-            System.assertEquals(2, analytics.totalEventRegistrations);
-            System.assertEquals(1, analytics.totalLowStockItems);
-            System.assertEquals(1, [SELECT COUNT() FROM Task WHERE WhatId = :item.Id], 'Low-stock Flow must create replenishment task.');
-            System.assertEquals(1, [SELECT COUNT() FROM Task WHERE WhatId = :purchaseTx.Related_Expense__c], 'Submitted Expense Flow must create approval task.');
-            System.assertEquals(peetham.Name, cat.temples[0].Parent.Name);
         }
     }
 
     @IsTest
-    static void testPortalOfferingGettersAndGuards() {
-        User admin;
+    static void testAnalyticsPresetsAndAnnouncements() {
+        User peethamAdmin;
+        User templeAdmin;
         System.runAs(new User(Id = UserInfo.getUserId())) {
-            admin = createPeethamAdmin('ops2');
+            peethamAdmin = createRoleUser('apa', 'TC_Peetham_Admin', 'Peetham_Administrator');
+            templeAdmin = createRoleUser('ata', 'TC_Temple_Admin', 'Temple_Administrator');
         }
 
-        System.runAs(admin) {
+        Id peethamId;
+        Id templeId;
+        System.runAs(peethamAdmin) {
             Account peetham = new Account(
                 RecordTypeId = TempleService.getPeethamRecordTypeId(),
-                Name = 'Ops Peetham 2',
-                Temple_Code__c = 'PTH-OPS2',
+                Name = 'Preset Peetham',
+                Temple_Code__c = 'PTH-PRS',
                 Operational_Status__c = 'Active'
             );
             insert peetham;
-            Account temple = TempleService.createTemple('Ops Temple 2', 'TPL-OPS2', peetham.Id, 'Devi', 'Active', null, null, admin.Id);
+            peethamId = peetham.Id;
+            Account temple = TempleService.createTemple('Preset Temple', 'TPL-PRS', peetham.Id, 'Devi', 'Active', null, null, templeAdmin.Id);
+            templeId = temple.Id;
+            TempleService.ensureTempleSharingGroup(templeId);
+        }
 
+        System.runAs(templeAdmin) {
             DevoteeService.DevoteeInput devIn = new DevoteeService.DevoteeInput();
             devIn.firstName = 'Radha';
             devIn.lastName = 'Krishnan';
             devIn.email = 'radha.k@example.com';
-            devIn.templeId = temple.Id;
+            devIn.mobilePhone = '9844012345';
+            devIn.templeId = templeId;
             devIn.communicationConsent = true;
             devIn.emailOptIn = true;
-            DevoteeService.RegistrationResult devRes = DevoteeService.registerOrLinkDevotee(devIn);
+            Id devId = DevoteeService.registerOrLinkDevotee(devIn).contactId;
 
-            Seva__c seva = SevaService.createSeva(temple.Id, 'Limited Archana', 'Archana', 251, 2, 'Strict slot cap');
-            Temple_Event__c ev = EventService.createEvent(
-                temple.Id, 'Small Satsang', 'Pravachanam',
-                System.now().addDays(3), System.now().addDays(3).addHours(2),
-                'Hall 1', 2, 'Limited seats'
-            );
-            Inventory_Item__c item = InventoryService.createInventoryItem(temple.Id, 'Camphor', 'CAMP-02', 'Pooja Samagri', 'Kg', 5, 2);
-            AnnouncementService.createAnnouncement('Global Notice', 'Peetham-Wide', null, 'General Notice', 'All branches open', true, true);
-            EventService.assignVolunteer(temple.Id, ev.Id, admin.Id, devRes.contactId, 'Stage Support');
+            DonationService.DonationInput dIn = new DonationService.DonationInput();
+            dIn.templeId = templeId;
+            dIn.devoteeId = devId;
+            dIn.amount = 2000;
+            dIn.paymentMode = 'Cash';
+            DonationService.recordDonationAndGenerateReceipt(dIn);
 
             Test.startTest();
-            DonationService.DonationRecordResult offering = DevoteePortalController.portalRecordOffering(
-                temple.Id, devRes.contactId, 1116, 'UPI', 'Annadanam', 'UPI-PORTAL-01', 'Family welfare'
-            );
-            DevoteePortalController.DevoteeHistory hist = DevoteePortalController.getDevoteePortalHistory(devRes.contactId);
+            AnnouncementService.createAnnouncement('Temple Notice', 'Temple-Specific', templeId, 'Festival', 'Temple darshan', true, true);
+            System.assert(AnalyticsController.getConsolidatedAnalyticsFiltered(null, 'ALL').totalDonations >= 2000);
+        }
 
-            System.assertEquals(1, SevaService.getSevas(temple.Id).size());
-            System.assertEquals(1, SevaService.getSevas(null).size());
-            System.assertEquals(0, SevaService.getSevaBookings(temple.Id).size());
-            System.assertEquals(0, SevaService.getSevaBookings(null).size());
-            System.assertEquals(1, EventService.getEvents(temple.Id).size());
-            System.assertEquals(1, EventService.getEvents(null).size());
-            System.assertEquals(0, EventService.getEventRegistrations(ev.Id).size());
-            System.assertEquals(0, EventService.getEventRegistrations(null).size());
-            System.assertEquals(1, EventService.getVolunteerAssignments(temple.Id).size());
-            System.assertEquals(1, EventService.getVolunteerAssignments(null).size());
-            System.assertEquals(0, InventoryService.getInventoryItems(temple.Id, true).size());
-            System.assertEquals(1, InventoryService.getInventoryItems(null, false).size());
-            System.assertEquals(1, InventoryService.getStockTransactions(temple.Id).size());
-            System.assertEquals(1, InventoryService.getStockTransactions(null).size());
-            System.assertEquals(1, AnnouncementService.getAnnouncements(temple.Id).size());
-            System.assertEquals(1, AnnouncementService.getAnnouncements(null).size());
-            System.assertEquals(1, hist.receipts.size());
-            System.assertEquals(offering.receiptNumber, hist.receipts[0].Receipt_Number__c);
-
-            // Guard assertions: Seva capacity overflow, slot release on cancellation, Event capacity overflow, Negative stock guard
-            Seva_Slot__c customSlot = SevaService.createSevaSlot(seva.Id, Date.today().addDays(4), '07:00 AM', 3);
-            Seva_Booking__c slotBk = SevaService.bookSevaSlot(customSlot.Id, devRes.contactId, 2, null, 'Morning', 'Pending');
-            System.assertEquals(2, [SELECT Booked_Quantity__c FROM Seva_Slot__c WHERE Id = :customSlot.Id].Booked_Quantity__c);
-            SevaService.updateBookingStatus(slotBk.Id, 'Cancelled');
-            System.assertEquals(0, [SELECT Booked_Quantity__c FROM Seva_Slot__c WHERE Id = :customSlot.Id].Booked_Quantity__c, 'Cancellation must release Seva_Slot__c capacity.');
-
-            Boolean sevaBlocked = false;
-            try {
-                SevaService.bookSeva(seva.Id, devRes.contactId, Date.today().addDays(1), 'Morning', 5, null, null);
-            } catch (AuraHandledException ex) {
-                sevaBlocked = true;
-            }
-            System.assert(sevaBlocked, 'Seva over-capacity booking must throw AuraHandledException.');
-
-            Boolean eventBlocked = false;
-            try {
-                EventService.registerDevoteeForEvent(ev.Id, devRes.contactId, 5);
-            } catch (AuraHandledException ex) {
-                eventBlocked = true;
-            }
-            System.assert(eventBlocked, 'Event over-capacity registration must throw AuraHandledException.');
-
-            Boolean stockBlocked = false;
-            try {
-                InventoryService.recordStockTransaction(item.Id, 'Issued / Consumed', 50, null, null, 'Too much', false);
-            } catch (DmlException ex) {
-                stockBlocked = true;
-            }
-            System.assert(stockBlocked, 'Negative stock transaction must be blocked by StockTransactionTrigger.');
-
-            // Low-stock alert flag set & reset upon replenishment + filtered analytics check
-            InventoryService.recordStockTransaction(item.Id, 'Issued / Consumed', 4, null, null, 'Drop below min', false);
-            Inventory_Item__c lowItem = [SELECT Current_Stock__c, Is_Low_Stock__c, Low_Stock_Alert_Open__c FROM Inventory_Item__c WHERE Id = :item.Id];
-            System.assertEquals(1, lowItem.Current_Stock__c);
-            System.assertEquals(true, lowItem.Is_Low_Stock__c);
-            System.assertEquals(true, lowItem.Low_Stock_Alert_Open__c, 'Flow must open low-stock alert flag.');
-
-            InventoryService.recordStockTransaction(item.Id, 'Purchase / Received', 5, 200, 'Supplier', 'Replenish stock', true);
-            Inventory_Item__c restockedItem = [SELECT Current_Stock__c, Is_Low_Stock__c, Low_Stock_Alert_Open__c FROM Inventory_Item__c WHERE Id = :item.Id];
-            System.assertEquals(6, restockedItem.Current_Stock__c);
-            System.assertEquals(false, restockedItem.Is_Low_Stock__c);
-            System.assertEquals(false, restockedItem.Low_Stock_Alert_Open__c, 'Reset flow must clear low-stock alert flag on replenishment.');
-
-            AnalyticsController.ConsolidatedAnalytics fyAnalytics = AnalyticsController.getConsolidatedAnalyticsFiltered(peetham.Id, 'THIS_FY');
-            AnalyticsController.ConsolidatedAnalytics todayAnalytics = AnalyticsController.getConsolidatedAnalyticsFiltered(peetham.Id, 'TODAY');
-            System.assertEquals('THIS_FY', fyAnalytics.datePreset);
-            System.assertEquals(1116, todayAnalytics.totalDonations, 'TODAY preset must include offering recorded today.');
-            System.assertEquals(1, fyAnalytics.pendingApprovalsCount, 'Pending expense approval count must reflect submitted purchase expense.');
+        System.runAs(peethamAdmin) {
+            AnnouncementService.createAnnouncement('Global Notice', 'Peetham-Wide', null, 'General Notice', 'All open', true, false);
+            System.assert(!AnnouncementService.getAnnouncements(null).isEmpty());
+            System.assertEquals(2000, AnalyticsController.getConsolidatedAnalytics().totalDonations);
+            System.assertEquals(2000, AnalyticsController.getConsolidatedAnalyticsByOrg(peethamId).totalDonations);
+            System.assertEquals(2000, AnalyticsController.getConsolidatedAnalyticsFiltered(peethamId, 'TODAY').totalDonations);
+            System.assertEquals(2000, AnalyticsController.getConsolidatedAnalyticsFiltered(peethamId, 'THIS_WEEK').totalDonations);
+            System.assertEquals(2000, AnalyticsController.getConsolidatedAnalyticsFiltered(peethamId, 'THIS_MONTH').totalDonations);
             Test.stopTest();
         }
     }

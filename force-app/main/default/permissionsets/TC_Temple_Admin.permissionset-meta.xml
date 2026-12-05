@@ -2,7 +2,6 @@
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <applicationVisibilities><application>Temple_Connect</application><visible>true</visible></applicationVisibilities>
     <classAccesses><apexClass>AnnouncementService</apexClass><enabled>true</enabled></classAccesses>
-    <classAccesses><apexClass>DevoteePortalController</apexClass><enabled>true</enabled></classAccesses>
     <classAccesses><apexClass>DevoteeService</apexClass><enabled>true</enabled></classAccesses>
     <classAccesses><apexClass>DonationReceiptPDFController</apexClass><enabled>true</enabled></classAccesses>
     <classAccesses><apexClass>DonationService</apexClass><enabled>true</enabled></classAccesses>
@@ -52,25 +51,31 @@
     <fieldPermissions><editable>true</editable><field>Contact.Family_Details__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Contact.Gotra__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Contact.Nakshatra__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Contact.Normalized_Mobile__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Contact.Preferred_Language__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Contact.Primary_Temple__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Contact.Rashi__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Contact.Registration_Source__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Contact.SMS_WhatsApp_Opt_In__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Contact.Temple_Mobile_Key__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Daily_Darshan_Stat__c.Darshan_Slot__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Daily_Darshan_Stat__c.Notes__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Donation_Receipt__c.Devotee__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Donation_Receipt__c.Issued_By__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Donation_Receipt__c.Void_Reason__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Donation__c.Devotee__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Donation__c.Donation_Purpose__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>false</editable><field>Donation__c.High_Value_Audit_Task_Created__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Donation__c.Is_Anonymous__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Donation__c.Receipt_Generated__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Donation__c.Reference_Number__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Donation__c.Remarks__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Expense__c.Approved_By__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Expense__c.Description__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Expense__c.Invoice_Reference__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Expense__c.Vendor_Name__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Inventory_Item__c.Current_Stock__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Inventory_Item__c.Is_Active__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>false</editable><field>Inventory_Item__c.Is_Low_Stock__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Inventory_Item__c.Item_Code__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Inventory_Item__c.Low_Stock_Alert_Open__c</field><readable>true</readable></fieldPermissions>
@@ -83,9 +88,19 @@
     <fieldPermissions><editable>true</editable><field>Seva_Booking__c.Total_Amount__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>false</editable><field>Seva_Slot__c.Available_Quantity__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Seva_Slot__c.Booked_Quantity__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Seva_Slot__c.End_Time__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Seva_Slot__c.Slot_Label__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Seva_Slot__c.Start_Time__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Seva__c.Description__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Seva__c.Is_Active__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Stock_Transaction__c.Adjustment_Direction__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Stock_Transaction__c.Notes__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Stock_Transaction__c.Recorded_By__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Stock_Transaction__c.Related_Expense__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Stock_Transaction__c.Sale_Amount__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Stock_Transaction__c.Total_Cost__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Stock_Transaction__c.Unit_Cost__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Stock_Transaction__c.Vendor_Name__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Temple_Event__c.Attended_Count__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Temple_Event__c.Cancelled_Count__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Temple_Event__c.Description__c</field><readable>true</readable></fieldPermissions>
@@ -126,9 +141,9 @@
     <recordTypeVisibilities><recordType>Contact.Devotee</recordType><visible>true</visible></recordTypeVisibilities>
     <tabSettings><tab>TC_Devotee_CRM</tab><visibility>Visible</visibility></tabSettings>
     <tabSettings><tab>TC_Donation_Management</tab><visibility>Visible</visibility></tabSettings>
-    <tabSettings><tab>TC_Event_Management</tab><visibility>Visible</visibility></tabSettings>
     <tabSettings><tab>TC_Expense_Management</tab><visibility>Visible</visibility></tabSettings>
     <tabSettings><tab>TC_Inventory_Management</tab><visibility>Visible</visibility></tabSettings>
     <tabSettings><tab>TC_Seva_Management</tab><visibility>Visible</visibility></tabSettings>
     <tabSettings><tab>TC_Temple_Dashboard</tab><visibility>Visible</visibility></tabSettings>
+    <tabSettings><tab>TC_Temple_Management</tab><visibility>Visible</visibility></tabSettings>
 </PermissionSet>

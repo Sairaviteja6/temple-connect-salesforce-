@@ -27,8 +27,7 @@
                         <div class="slds-page-header__control">
                             <lightning-button-group>
                                 <lightning-button label="Organizations &amp; Temples" onclick={goToTemples}></lightning-button>
-                                <lightning-button label="Register Devotee" onclick={goToDevotees}></lightning-button>
-                                <lightning-button label="Record Donation" variant="brand" onclick={goToDonations}></lightning-button>
+                                <lightning-button label="Analytics &amp; Statements" variant="brand" onclick={goToAnalytics}></lightning-button>
                                 <lightning-button-icon icon-name="utility:refresh" alternative-text="Refresh" onclick={handleRefresh}></lightning-button-icon>
                             </lightning-button-group>
                         </div>
@@ -88,12 +87,24 @@
             <lightning-layout multiple-rows="true" pull-to-boundary="small" class="slds-var-m-bottom_medium">
                 <lightning-layout-item size="12" small-device-size="6" large-device-size="3" padding="around-small">
                     <div class="slds-box slds-theme_default">
-                        <p class="slds-text-title_caps slds-text-color_weak">Total Collections</p>
+                        <p class="slds-text-title_caps slds-text-color_weak">Total Donations</p>
                         <p class="slds-text-heading_large slds-var-m-top_xx-small">
                             <lightning-formatted-number value={analytics.totalDonations} format-style="currency" currency-code="INR"></lightning-formatted-number>
                         </p>
                         <p class="slds-text-body_small slds-text-color_weak slds-var-m-top_xx-small">
-                            Managed: {dashboard.managedTemplesCount} &bull; Affiliated: {dashboard.affiliatedTemplesCount} &bull; Branches: {dashboard.branchCount} &bull; Unverified: {dashboard.unverifiedInstitutionsCount}
+                            Managed: {dashboard.managedTemplesCount} &bull; Affiliated: {dashboard.affiliatedTemplesCount} &bull; Branches: {dashboard.branchCount}
+                        </p>
+                    </div>
+                </lightning-layout-item>
+                <lightning-layout-item size="12" small-device-size="6" large-device-size="3" padding="around-small">
+                    <div class="slds-box slds-theme_default">
+                        <p class="slds-text-title_caps slds-text-color_weak">Seva &amp; Prasadam Revenue</p>
+                        <p class="slds-text-heading_large slds-var-m-top_xx-small">
+                            <lightning-formatted-number value={totalSevaAndPrasadamRevenue} format-style="currency" currency-code="INR"></lightning-formatted-number>
+                        </p>
+                        <p class="slds-text-body_small slds-text-color_weak slds-var-m-top_xx-small">
+                            Sevas: <lightning-formatted-number value={analytics.totalSevaRevenue} format-style="currency" currency-code="INR"></lightning-formatted-number>
+                            &bull; Prasadam: <lightning-formatted-number value={analytics.totalPrasadamSales} format-style="currency" currency-code="INR"></lightning-formatted-number>
                         </p>
                     </div>
                 </lightning-layout-item>
@@ -104,17 +115,8 @@
                             <lightning-formatted-number value={analytics.totalExpenses} format-style="currency" currency-code="INR"></lightning-formatted-number>
                         </p>
                         <p class="slds-text-body_small slds-text-color_weak slds-var-m-top_xx-small">
-                            Net Recorded Collections:
+                            Net Operating Surplus:
                             <lightning-formatted-number value={analytics.netBalance} format-style="currency" currency-code="INR"></lightning-formatted-number>
-                        </p>
-                    </div>
-                </lightning-layout-item>
-                <lightning-layout-item size="12" small-device-size="6" large-device-size="3" padding="around-small">
-                    <div class="slds-box slds-theme_default">
-                        <p class="slds-text-title_caps slds-text-color_weak">Centralized Devotees</p>
-                        <p class="slds-text-heading_large slds-var-m-top_xx-small">{analytics.totalUniqueDevotees}</p>
-                        <p class="slds-text-body_small slds-text-color_weak slds-var-m-top_xx-small">
-                            {dashboard.totalActiveMemberships} memberships in view
                         </p>
                     </div>
                 </lightning-layout-item>

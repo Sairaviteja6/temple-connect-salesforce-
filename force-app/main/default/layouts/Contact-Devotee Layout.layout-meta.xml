@@ -15,6 +15,8 @@
             <layoutItems><behavior>Edit</behavior><field>Email</field></layoutItems>
             <layoutItems><behavior>Edit</behavior><field>Phone</field></layoutItems>
             <layoutItems><behavior>Edit</behavior><field>MobilePhone</field></layoutItems>
+            <layoutItems><behavior>Readonly</behavior><field>Normalized_Mobile__c</field></layoutItems>
+            <layoutItems><behavior>Readonly</behavior><field>Temple_Mobile_Key__c</field></layoutItems>
             <layoutItems><behavior>Edit</behavior><field>Preferred_Language__c</field></layoutItems>
         </layoutColumns>
         <style>TwoColumnsTopToBottom</style>
@@ -65,13 +67,6 @@
         </layoutColumns>
         <style>TwoColumnsTopToBottom</style>
     </layoutSections>
-    <relatedLists>
-        <fields>NAME</fields>
-        <fields>Temple__c</fields>
-        <fields>Membership_Status__c</fields>
-        <fields>Joined_Date__c</fields>
-        <relatedList>Temple_Membership__c.Devotee__c</relatedList>
-    </relatedLists>
     <relatedLists>
         <fields>NAME</fields>
         <fields>Temple__c</fields>

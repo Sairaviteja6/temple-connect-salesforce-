@@ -1,6 +1,6 @@
 <template>
     <div class="slds-var-p-around_small">
-        <lightning-card title="Centralized Devotee CRM" icon-name="standard:contact">
+        <lightning-card title="Temple Devotee CRM (Mobile Search-First)" icon-name="standard:contact">
             <div slot="actions">
                 <template if:true={canManageDevotees}>
                     <lightning-button
@@ -16,7 +16,7 @@
                         class="slds-var-m-right_x-small"
                     ></lightning-button>
                     <lightning-button
-                        label="Register / Link Devotee"
+                        label="New Devotee"
                         variant="brand"
                         icon-name="utility:adduser"
                         onclick={openRegisterModal}
@@ -25,6 +25,71 @@
             </div>
 
             <div class="slds-var-p-horizontal_medium slds-var-p-bottom_medium">
+                <!-- Employee Search-First by Temple + Mobile -->
+                <div class="slds-box slds-theme_shade slds-var-m-bottom_medium">
+                    <p class="slds-text-title_caps slds-var-m-bottom_x-small">Quick Counter Lookup by Temple &amp; Mobile</p>
+                    <lightning-layout vertical-align="end" pull-to-boundary="small">
+                        <lightning-layout-item size="12" medium-device-size="4" padding="horizontal-small">
+                            <lightning-combobox
+                                label="Temple"
+                                value={lookupTempleId}
+                                options={templeOptions}
+                                onchange={handleLookupTempleChange}
+                            ></lightning-combobox>
+                        </lightning-layout-item>
+                        <lightning-layout-item size="12" medium-device-size="5" padding="horizontal-small">
+                            <lightning-input
+                                type="tel"
+                                label="Mobile Number"
+                                placeholder="e.g., 9845012345 or +91 9845012345"
+                                value={lookupMobile}
+                                onchange={handleLookupMobileChange}
+                            ></lightning-input>
+                        </lightning-layout-item>
+                        <lightning-layout-item size="12" medium-device-size="3" padding="horizontal-small">
+                            <lightning-button
+                                label="Check Mobile"
+                                variant="brand"
+                                icon-name="utility:search"
+                                onclick={handleMobileLookup}
+                            ></lightning-button>
+                        </lightning-layout-item>
+                    </lightning-layout>
+
+                    <template if:true={hasLookupMatch}>
+                        <div class="slds-box slds-theme_default slds-var-m-top_small slds-grid slds-wrap slds-grid_align-spread slds-grid_vertical-align-center">
+                            <div>
+                                <p class="slds-text-heading_small">{lookupResult.contact.Name}</p>
+                                <p class="slds-text-body_small slds-text-color_weak">
+                                    Key: {lookupResult.contact.Temple_Mobile_Key__c} &bull;
+                                    Donations: {lookupDonationCount} &bull;
+                                    Seva Bookings: {lookupSevaCount}
+                                </p>
+                            </div>
+                            <div class="slds-var-m-top_x-small">
+                                <lightning-button label="View 360°" onclick={openLookupProfileModal} class="slds-var-m-right_x-small"></lightning-button>
+                                <lightning-button label="Book Seva" onclick={handleBookSevaFromLookup} class="slds-var-m-right_x-small"></lightning-button>
+                                <lightning-button label="Add Donation" variant="brand" onclick={handleAddDonationFromLookup}></lightning-button>
+                            </div>
+                        </div>
+                    </template>
+
+                    <template if:true={hasLookupMiss}>
+                        <div class="slds-box slds-theme_default slds-var-m-top_small slds-grid slds-wrap slds-grid_align-spread slds-grid_vertical-align-center">
+                            <div>
+                                <p class="slds-text-body_regular">No devotee profile found in this temple for <strong>{lookupMobile}</strong>.</p>
+                            </div>
+                            <div>
+                                <lightning-button
+                                    label="Create New Temple Devotee"
+                                    variant="brand"
+                                    icon-name="utility:adduser"
+                                    onclick={openRegisterFromLookup}
+                                ></lightning-button>
+                            </div>
+                        </div>
+                    </template>
+                </div>
                 <lightning-layout vertical-align="end" pull-to-boundary="small" class="slds-var-m-bottom_medium">
                     <lightning-layout-item size="12" medium-device-size="6" padding="horizontal-small">
                         <lightning-input
@@ -78,9 +143,9 @@
             <section role="dialog" tabindex="-1" aria-modal="true" class="slds-modal slds-fade-in-open slds-modal_medium">
                 <div class="slds-modal__container">
                     <header class="slds-modal__header">
-                        <h2 class="slds-modal__title">Register or Link Centralized Devotee</h2>
+                        <h2 class="slds-modal__title">Register Temple Devotee</h2>
                         <p class="slds-text-body_small slds-text-color_weak slds-var-m-top_xx-small">
-                            Existing devotees matching Email or Phone are automatically linked to the selected Temple without creating duplicate Contacts.
+                            Devotee records are isolated per Temple using the unique Temple + Mobile key.
                         </p>
                     </header>
                     <div class="slds-modal__content slds-var-p-around_medium">
@@ -134,7 +199,7 @@
                     </div>
                     <footer class="slds-modal__footer">
                         <lightning-button label="Cancel" onclick={closeModals} class="slds-var-m-right_small"></lightning-button>
-                        <lightning-button label="Save & Link Devotee" variant="brand" onclick={handleSaveDevotee} disabled={isSaving}></lightning-button>
+                        <lightning-button label="Save Devotee" variant="brand" onclick={handleSaveDevotee} disabled={isSaving}></lightning-button>
                     </footer>
                 </div>
             </section>
@@ -223,8 +288,7 @@
                                 <p>
                                     Processed: {importResult.totalProcessed} |
                                     New Contacts: {importResult.createdContacts} |
-                                    Linked Existing: {importResult.linkedExistingContacts} |
-                                    New Memberships: {importResult.newMemberships} |
+                                    Matched in Temple: {importResult.linkedExistingContacts} |
                                     Failed: {importResult.failedRows}
                                 </p>
                             </div>
@@ -279,15 +343,6 @@
                             </lightning-layout>
 
                             <lightning-tabset>
-                                <lightning-tab label="Connected Temples">
-                                    <lightning-datatable
-                                        key-field="Id"
-                                        data={profileMemberships}
-                                        columns={membershipColumns}
-                                        column-widths-mode="auto"
-                                        hide-checkbox-column="true"
-                                    ></lightning-datatable>
-                                </lightning-tab>
                                 <lightning-tab label="Donation History">
                                     <lightning-datatable
                                         key-field="Id"
@@ -310,8 +365,10 @@
                         </template>
                     </div>
                     <footer class="slds-modal__footer">
+                        <lightning-button label="Book Seva" onclick={handleBookSevaFromProfile} class="slds-var-m-right_small"></lightning-button>
+                        <lightning-button label="Add Donation" variant="brand" onclick={handleAddDonationFromProfile} class="slds-var-m-right_small"></lightning-button>
                         <lightning-button label="Open Contact Record" onclick={handleOpenContactRecord} class="slds-var-m-right_small"></lightning-button>
-                        <lightning-button label="Close" variant="brand" onclick={closeModals}></lightning-button>
+                        <lightning-button label="Close" onclick={closeModals}></lightning-button>
                     </footer>
                 </div>
             </section>

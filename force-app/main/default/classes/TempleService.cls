@@ -1,6 +1,6 @@
 /**
- * @description Service class for managing Multi-Organization (Peetham, Matha, Endowment Department,
- *              Temple Trust) and Temple/Branch Account hierarchy operations.
+ * @description Service class for Peetham and Temple Account hierarchy (using ParentId as primary link),
+ *              synchronous Temple sharing group provisioning, and employee access verification.
  */
 public with sharing class TempleService {
     private static Id peethamRecordTypeId;
@@ -40,8 +40,8 @@ public with sharing class TempleService {
         @AuraEnabled public Integer branchCount = 0;
         @AuraEnabled public Integer supportedCount = 0;
         @AuraEnabled public Integer unverifiedInstitutionsCount = 0;
-        @AuraEnabled public Integer totalUniqueDevotees;
-        @AuraEnabled public Integer totalActiveMemberships;
+        @AuraEnabled public Integer totalUniqueDevotees = 0;
+        @AuraEnabled public Integer totalActiveMemberships = 0;
     }
 
     public class TempleDashboardData {
@@ -75,9 +75,6 @@ public with sharing class TempleService {
         return templeRecordTypeId;
     }
 
-    /**
-     * @description Lists all accessible Parent Organizations (Peethams, Mathas, Endowment Boards, Trusts).
-     */
     @AuraEnabled(cacheable=true)
     public static List<Account> getPeethams() {
         return [
@@ -92,36 +89,23 @@ public with sharing class TempleService {
     }
 
     /**
-     * @description Lists all accessible Temple/Branch Accounts with active member counts.
+     * @description Lists accessible Temple Accounts using Account.ParentId as the primary hierarchy.
      */
     @AuraEnabled(cacheable=true)
     public static List<TempleSummary> getAccessibleTemples(Id peethamId) {
         Id templeRtId = getTempleRecordTypeId();
-        List<Account> temples;
-        if (peethamId != null) {
-            Set<Id> linkedInstitutionIds = new Set<Id>();
-            for (Organization_Temple_Relationship__c rel : [
-                SELECT Institution__c
-                FROM Organization_Temple_Relationship__c
-                WHERE Organization__c = :peethamId AND Is_Active__c = true
-                WITH USER_MODE
-            ]) {
-                if (rel.Institution__c != null) {
-                    linkedInstitutionIds.add(rel.Institution__c);
-                }
-            }
-            temples = [
+        List<Account> temples = peethamId != null
+            ? [
                 SELECT Id, Name, Temple_Code__c, Operational_Status__c, Organization_Type__c, Institution_Type__c,
                        Relationship_Type__c, Verification_Status__c, Source_URL__c, Presiding_Deity__c,
                        Daily_Darshan_Timings__c, Primary_Email__c, Primary_Phone__c, District__c,
                        BillingCity, BillingState, ParentId, Parent.Name, Primary_Admin__c, Primary_Admin__r.Name
                 FROM Account
-                WHERE RecordTypeId = :templeRtId AND (ParentId = :peethamId OR Id IN :linkedInstitutionIds)
+                WHERE RecordTypeId = :templeRtId AND ParentId = :peethamId
                 WITH USER_MODE
                 ORDER BY Name ASC
-            ];
-        } else {
-            temples = [
+            ]
+            : [
                 SELECT Id, Name, Temple_Code__c, Operational_Status__c, Organization_Type__c, Institution_Type__c,
                        Relationship_Type__c, Verification_Status__c, Source_URL__c, Presiding_Deity__c,
                        Daily_Darshan_Timings__c, Primary_Email__c, Primary_Phone__c, District__c,
@@ -131,22 +115,17 @@ public with sharing class TempleService {
                 WITH USER_MODE
                 ORDER BY Name ASC
             ];
-        }
 
         return buildTempleSummaries(temples);
     }
 
-    /**
-     * @description Returns consolidated metrics for the Executive Command Console.
-     */
     @AuraEnabled(cacheable=true)
     public static PeethamDashboardData getPeethamDashboardMetrics() {
         return getOrganizationDashboardMetrics(null);
     }
 
     /**
-     * @description Returns metrics filtered to a specific Managing Organization or all accessible organizations,
-     *              accurately separating Verified Managed, Affiliated, Branch, and Unverified institutions.
+     * @description Returns organization/temple directory counts without exposing individual Devotees or counts.
      */
     @AuraEnabled(cacheable=true)
     public static PeethamDashboardData getOrganizationDashboardMetrics(Id organizationId) {
@@ -156,75 +135,40 @@ public with sharing class TempleService {
         data.totalTemples = data.temples.size();
 
         Integer activeCount = 0;
-        Integer totalMemberships = 0;
-        Set<Id> unverifiedSet = new Set<Id>();
-        Set<Id> templeIdSet = new Set<Id>();
+        Integer unverifiedCount = 0;
+        Integer managedCount = 0;
+        Integer affiliatedCount = 0;
+        Integer branchCount = 0;
+        Integer supportedCount = 0;
+
         for (TempleSummary ts : data.temples) {
-            templeIdSet.add(ts.id);
             if (ts.operationalStatus == 'Active') {
                 activeCount++;
             }
             if (ts.verificationStatus != 'Verified') {
-                unverifiedSet.add(ts.id);
+                unverifiedCount++;
             }
-            totalMemberships += (ts.activeMemberCount != null ? ts.activeMemberCount : 0);
+            if (ts.relationshipType == 'Managed') {
+                managedCount++;
+            } else if (ts.relationshipType == 'Affiliated') {
+                affiliatedCount++;
+            } else if (ts.relationshipType == 'Branch / Centre') {
+                branchCount++;
+            } else if (ts.relationshipType == 'Supported') {
+                supportedCount++;
+            }
         }
         data.activeTemples = activeCount;
-        data.totalActiveMemberships = totalMemberships;
-
-        Set<Id> managedIds = new Set<Id>();
-        Set<Id> affiliatedIds = new Set<Id>();
-        Set<Id> branchIds = new Set<Id>();
-        Set<Id> supportedIds = new Set<Id>();
-
-        List<Organization_Temple_Relationship__c> rels = organizationId != null
-            ? [
-                SELECT Institution__c, Relationship_Type__c, Verification_Status__c
-                FROM Organization_Temple_Relationship__c
-                WHERE Organization__c = :organizationId AND Is_Active__c = true
-                WITH USER_MODE
-            ]
-            : [
-                SELECT Institution__c, Relationship_Type__c, Verification_Status__c
-                FROM Organization_Temple_Relationship__c
-                WHERE Is_Active__c = true AND Institution__c IN :templeIdSet
-                WITH USER_MODE
-            ];
-
-        for (Organization_Temple_Relationship__c r : rels) {
-            if (r.Verification_Status__c != 'Verified') {
-                unverifiedSet.add(r.Institution__c);
-                continue;
-            }
-            if (r.Relationship_Type__c == 'Managed') {
-                managedIds.add(r.Institution__c);
-            } else if (r.Relationship_Type__c == 'Affiliated') {
-                affiliatedIds.add(r.Institution__c);
-            } else if (r.Relationship_Type__c == 'Branch / Centre') {
-                branchIds.add(r.Institution__c);
-            } else if (r.Relationship_Type__c == 'Supported') {
-                supportedIds.add(r.Institution__c);
-            }
-        }
-
-        data.managedTemplesCount = managedIds.size();
-        data.affiliatedTemplesCount = affiliatedIds.size();
-        data.branchCount = branchIds.size();
-        data.supportedCount = supportedIds.size();
-        data.unverifiedInstitutionsCount = unverifiedSet.size();
-
-        Id devoteeRtId = DevoteeService.getDevoteeRecordTypeId();
-        data.totalUniqueDevotees = [
-            SELECT COUNT()
-            FROM Contact
-            WHERE RecordTypeId = :devoteeRtId
-            WITH USER_MODE
-        ];
+        data.managedTemplesCount = managedCount;
+        data.affiliatedTemplesCount = affiliatedCount;
+        data.branchCount = branchCount;
+        data.supportedCount = supportedCount;
+        data.unverifiedInstitutionsCount = unverifiedCount;
         return data;
     }
 
     /**
-     * @description Returns operational metrics and recent devotees for a single Temple Dashboard.
+     * @description Returns operational metrics and recent devotees for a single accessible Temple.
      */
     @AuraEnabled(cacheable=true)
     public static TempleDashboardData getTempleDashboardMetrics(Id templeId) {
@@ -251,23 +195,20 @@ public with sharing class TempleService {
         result.temple = summaries[0];
         result.activeMembers = result.temple.activeMemberCount;
 
-        Date thirtyDaysAgo = Date.today().addDays(-30);
+        Id devoteeRtId = DevoteeService.getDevoteeRecordTypeId();
+        DateTime thirtyDaysAgoDt = DateTime.newInstance(Date.today().addDays(-30), Time.newInstance(0, 0, 0, 0));
         result.recentRegistrationsCount = [
             SELECT COUNT()
-            FROM Temple_Membership__c
-            WHERE Temple__c = :templeId AND Joined_Date__c >= :thirtyDaysAgo
+            FROM Contact
+            WHERE RecordTypeId = :devoteeRtId AND AccountId = :templeId AND CreatedDate >= :thirtyDaysAgoDt
             WITH USER_MODE
         ];
 
         result.recentDevotees = [
-            SELECT Id, Name, Devotee_Code__c, Email, Phone, MobilePhone,
+            SELECT Id, Name, Devotee_Code__c, Email, Phone, MobilePhone, Normalized_Mobile__c,
                    Preferred_Language__c, Registration_Source__c, Communication_Consent__c
             FROM Contact
-            WHERE Id IN (
-                SELECT Devotee__c
-                FROM Temple_Membership__c
-                WHERE Temple__c = :templeId AND Membership_Status__c = 'Active'
-            )
+            WHERE RecordTypeId = :devoteeRtId AND AccountId = :templeId
             WITH USER_MODE
             ORDER BY CreatedDate DESC
             LIMIT 10
@@ -275,9 +216,6 @@ public with sharing class TempleService {
         return result;
     }
 
-    /**
-     * @description Creates a new Temple or Branch Account under a specified Parent Organization.
-     */
     @AuraEnabled
     public static Account createTemple(
         String name,
@@ -297,7 +235,7 @@ public with sharing class TempleService {
             operationalStatus,
             'Temple',
             'Managed',
-            'Pending Verification',
+            'Verified',
             null,
             null,
             null,
@@ -331,7 +269,7 @@ public with sharing class TempleService {
             throw new AuraHandledException('Institution Name, Code, and Managing Organization (unless Independent) are required.');
         }
 
-        String effRel = String.isBlank(relationshipType) ? 'Affiliated' : relationshipType;
+        String effRel = String.isBlank(relationshipType) ? 'Managed' : relationshipType;
         String effInstType = String.isBlank(organizationType) ? 'Temple' : organizationType;
         Account temple = new Account(
             RecordTypeId = getTempleRecordTypeId(),
@@ -354,6 +292,9 @@ public with sharing class TempleService {
             Primary_Phone__c = primaryPhone,
             Primary_Admin__c = primaryAdminId
         );
+        if (primaryAdminId != null) {
+            temple.OwnerId = primaryAdminId;
+        }
 
         SObjectAccessDecision decision = Security.stripInaccessible(
             AccessType.CREATABLE,
@@ -363,61 +304,99 @@ public with sharing class TempleService {
         return (Account) decision.getRecords()[0];
     }
 
-    /**
-     * @description Creates a new Parent Organization (Peetham, Matha, Endowment Department, or Temple Trust).
-     */
     @AuraEnabled
     public static Account createParentOrganization(
         String name,
-        String orgCode,
+        String code,
         String organizationType,
+        String verificationStatus,
         String city,
         String state,
         String publishedScaleNote,
         String sourceUrl
     ) {
         if (!FeatureManagement.checkPermission('TC_Manage_Temples')) {
-            throw new AuraHandledException('You do not have permission to register Parent Organizations.');
+            throw new AuraHandledException('You do not have permission to create Parent Organizations.');
         }
-        if (String.isBlank(name) || String.isBlank(orgCode)) {
+        if (String.isBlank(name) || String.isBlank(code)) {
             throw new AuraHandledException('Organization Name and Code are required.');
         }
-
+        String cleanCode = code.trim().toUpperCase();
         Account orgAcc = new Account(
             RecordTypeId = getPeethamRecordTypeId(),
             Name = name.trim(),
-            Temple_Code__c = orgCode.trim().toUpperCase(),
-            Organization_Code__c = orgCode.trim().toUpperCase(),
+            Temple_Code__c = cleanCode,
+            Organization_Code__c = cleanCode,
             Organization_Type__c = String.isBlank(organizationType) ? 'Peetham' : organizationType,
             Relationship_Type__c = 'Headquarters',
             Operational_Status__c = 'Active',
-            Verification_Status__c = 'Verified',
-            Verification_Date__c = Date.today(),
-            Last_Verified_Date__c = Date.today(),
-            Published_Scale_Note__c = publishedScaleNote,
-            Source_URL__c = sourceUrl,
+            Verification_Status__c = String.isBlank(verificationStatus) ? 'Pending Verification' : verificationStatus,
+            Verification_Date__c = verificationStatus == 'Verified' ? Date.today() : null,
+            Last_Verified_Date__c = verificationStatus == 'Verified' ? Date.today() : null,
             BillingCity = city,
             BillingState = state,
-            BillingCountry = 'India'
+            BillingCountry = 'India',
+            Published_Scale_Note__c = publishedScaleNote,
+            Source_URL__c = sourceUrl
         );
-
-        SObjectAccessDecision decision = Security.stripInaccessible(
-            AccessType.CREATABLE,
-            new List<Account>{ orgAcc }
-        );
+        SObjectAccessDecision decision = Security.stripInaccessible(AccessType.CREATABLE, new List<Account>{ orgAcc });
         insert decision.getRecords();
         return (Account) decision.getRecords()[0];
     }
 
     /**
-     * @description Queries authoritative Organization_Temple_Relationship__c records.
+     * @description Setup-transaction step 1: synchronously ensures and verifies Public Group creation for a Temple.
      */
+    @AuraEnabled
+    public static Id ensureTempleSharingGroup(Id templeId) {
+        assertAdministerTemple(templeId);
+        return TempleSharingService.ensureTempleGroupExists(templeId);
+    }
+
+    /**
+     * @description Setup-transaction step 2: authorizes caller, creates/verifies group, inserts GroupMember,
+     *              assigns requested Temple Permission Sets to a single employee login, and verifies assignment.
+     */
+    @AuraEnabled
+    public static TempleSharingService.ProvisionResult assignEmployeeToTemple(
+        Id templeId,
+        Id userId,
+        List<String> permissionSetNames
+    ) {
+        assertAdministerTemple(templeId);
+        return TempleSharingService.assignEmployeeToTempleGroup(templeId, userId, permissionSetNames);
+    }
+
+    /**
+     * @description Non-setup step 3: backfills shares for existing Temple records to the group and verifies access.
+     */
+    @AuraEnabled
+    public static Boolean syncAndVerifyTempleAccess(Id templeId, Id userId) {
+        assertAdministerTemple(templeId);
+        return TempleSharingService.syncAndVerifyTempleShares(templeId, userId);
+    }
+
+    private static void assertAdministerTemple(Id templeId) {
+        if (templeId == null) {
+            throw new AuraHandledException('Temple ID is required.');
+        }
+        if (FeatureManagement.checkPermission('TC_Manage_Temples')) {
+            return;
+        }
+        // Temple Admins can manage employees strictly for their own assigned Temple.
+        if (FeatureManagement.checkPermission('TC_Manage_Devotees') && FeatureManagement.checkPermission('TC_Manage_Financials')) {
+            TempleSharingService.assertTempleAccess(templeId);
+            return;
+        }
+        throw new AuraHandledException('You do not have permission to provision employees or groups for this Temple.');
+    }
+
     @AuraEnabled(cacheable=true)
     public static List<Organization_Temple_Relationship__c> getOrganizationRelationships(Id organizationId, Id institutionId) {
         String q =
             'SELECT Id, Name, Organization__c, Organization__r.Name, Institution__c, Institution__r.Name, ' +
             'Relationship_Type__c, Verification_Status__c, Effective_From__c, Effective_To__c, Source_URL__c, Is_Active__c ' +
-            'FROM Organization_Temple_Relationship__c WHERE Id != null';
+            'FROM Organization_Temple_Relationship__c WHERE Is_Active__c = true';
         if (organizationId != null) {
             q += ' AND Organization__c = :organizationId';
         }
@@ -428,9 +407,6 @@ public with sharing class TempleService {
         return Database.query(q);
     }
 
-    /**
-     * @description Links a Managing Organization and an Institution via Organization_Temple_Relationship__c.
-     */
     @AuraEnabled
     public static Organization_Temple_Relationship__c linkOrganizationRelationship(
         Id organizationId,
@@ -440,12 +416,11 @@ public with sharing class TempleService {
         String sourceUrl
     ) {
         if (!FeatureManagement.checkPermission('TC_Manage_Temples')) {
-            throw new AuraHandledException('You do not have permission to link organization relationships.');
+            throw new AuraHandledException('You do not have permission to manage Organization-Institution relationships.');
         }
         if (organizationId == null || institutionId == null || String.isBlank(relationshipType)) {
-            throw new AuraHandledException('Managing Organization, Institution, and Relationship Type are required.');
+            throw new AuraHandledException('Parent Organization, Institution, and Relationship Type are required.');
         }
-
         Organization_Temple_Relationship__c rel = new Organization_Temple_Relationship__c(
             Organization__c = organizationId,
             Institution__c = institutionId,
@@ -460,9 +435,6 @@ public with sharing class TempleService {
         return (Organization_Temple_Relationship__c) dec.getRecords()[0];
     }
 
-    /**
-     * @description Updates a Temple's operational status and darshan timings.
-     */
     @AuraEnabled
     public static Account updateTempleDetails(
         Id templeId,
@@ -471,12 +443,7 @@ public with sharing class TempleService {
         String dailyDarshanTimings,
         Id primaryAdminId
     ) {
-        if (!FeatureManagement.checkPermission('TC_Manage_Temples')) {
-            throw new AuraHandledException('You do not have permission to update Temple details.');
-        }
-        if (templeId == null) {
-            throw new AuraHandledException('Temple ID is required.');
-        }
+        assertAdministerTemple(templeId);
 
         List<Account> existing = [
             SELECT Id
@@ -511,9 +478,6 @@ public with sharing class TempleService {
         return (Account) decision.getRecords()[0];
     }
 
-    /**
-     * @description Returns active internal Salesforce users eligible for Temple Admin assignment.
-     */
     @AuraEnabled(cacheable=true)
     public static List<UserOption> getInternalUsers() {
         List<UserOption> options = new List<UserOption>();
@@ -541,13 +505,15 @@ public with sharing class TempleService {
         }
 
         Map<Id, Integer> countsByTemple = new Map<Id, Integer>();
-        if (!templeIds.isEmpty()) {
+        Boolean canReadContacts = Schema.sObjectType.Contact.isAccessible();
+        if (!templeIds.isEmpty() && canReadContacts) {
+            Id devoteeRtId = DevoteeService.getDevoteeRecordTypeId();
             for (AggregateResult ar : [
-                SELECT Temple__c templeId, COUNT(Id) memberCount
-                FROM Temple_Membership__c
-                WHERE Temple__c IN :templeIds AND Membership_Status__c = 'Active'
+                SELECT AccountId templeId, COUNT(Id) memberCount
+                FROM Contact
+                WHERE RecordTypeId = :devoteeRtId AND AccountId IN :templeIds
                 WITH USER_MODE
-                GROUP BY Temple__c
+                GROUP BY AccountId
             ]) {
                 countsByTemple.put((Id) ar.get('templeId'), (Integer) ar.get('memberCount'));
             }

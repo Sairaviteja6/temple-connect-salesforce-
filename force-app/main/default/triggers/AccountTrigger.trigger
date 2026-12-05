@@ -1,45 +1,50 @@
 /**
- * @description Shares Institution Accounts with Primary_Admin__c and creates authoritative
- *              Organization_Temple_Relationship__c links for ParentId hierarchies without
- *              blindly assuming Managed unless explicitly specified.
+ * @description Shares Institution (Temple) Accounts with Primary_Admin__c & Temple Group using
+ *              Account.ParentId as the primary hierarchy (no duplicate junction insertion) and
+ *              cascades Temple_Mobile_Key__c updates if Temple_Code__c changes.
  */
 trigger AccountTrigger on Account (after insert, after update) {
     Id templeRtId = TempleService.getTempleRecordTypeId();
     List<Account> templesToShare = new List<Account>();
-    List<Organization_Temple_Relationship__c> relsToInsert = new List<Organization_Temple_Relationship__c>();
+    Map<Id, String> codeChangedTemples = new Map<Id, String>();
 
     for (Account acc : Trigger.new) {
         if (acc.RecordTypeId == templeRtId) {
-            if (acc.Primary_Admin__c != null
-                && (Trigger.isInsert || acc.Primary_Admin__c != Trigger.oldMap.get(acc.Id).Primary_Admin__c)) {
+            Boolean adminChanged = Trigger.isUpdate
+                && acc.Primary_Admin__c != Trigger.oldMap.get(acc.Id).Primary_Admin__c;
+            Boolean codeChanged = Trigger.isUpdate
+                && acc.Temple_Code__c != Trigger.oldMap.get(acc.Id).Temple_Code__c;
+
+            if (Trigger.isInsert || adminChanged || codeChanged) {
                 templesToShare.add(acc);
             }
-            if (Trigger.isInsert && acc.ParentId != null) {
-                String relType = !String.isBlank(acc.Relationship_Type__c)
-                    ? acc.Relationship_Type__c
-                    : 'Affiliated';
-                if (relType == 'Independent' || relType == 'Headquarters') {
-                    relType = 'Affiliated';
-                }
-                relsToInsert.add(new Organization_Temple_Relationship__c(
-                    Organization__c = acc.ParentId,
-                    Institution__c = acc.Id,
-                    Relationship_Type__c = relType,
-                    Verification_Status__c = !String.isBlank(acc.Verification_Status__c)
-                        ? acc.Verification_Status__c
-                        : 'Pending Verification',
-                    Effective_From__c = Date.today(),
-                    Source_URL__c = acc.Source_URL__c,
-                    Is_Active__c = true
-                ));
+            if (codeChanged && !String.isBlank(acc.Temple_Code__c)) {
+                codeChangedTemples.put(acc.Id, acc.Temple_Code__c.trim().toUpperCase());
             }
         }
     }
 
     if (!templesToShare.isEmpty()) {
-        TempleSharingService.shareTemplesWithPrimaryAdmins(templesToShare);
+        TempleSharingService.shareTemplesWithStaffAndAdmins(templesToShare);
     }
-    if (!relsToInsert.isEmpty()) {
-        Database.insert(relsToInsert, false);
+
+    if (!codeChangedTemples.isEmpty()) {
+        List<Contact> childContacts = [
+            SELECT Id, AccountId, Normalized_Mobile__c, Temple_Mobile_Key__c
+            FROM Contact
+            WHERE AccountId IN :codeChangedTemples.keySet()
+              AND Normalized_Mobile__c != null
+        ];
+        List<Contact> keysToUpdate = new List<Contact>();
+        for (Contact c : childContacts) {
+            String code = codeChangedTemples.get(c.AccountId);
+            String newKey = code + '-' + c.Normalized_Mobile__c;
+            if (c.Temple_Mobile_Key__c != newKey) {
+                keysToUpdate.add(new Contact(Id = c.Id, Temple_Mobile_Key__c = newKey));
+            }
+        }
+        if (!keysToUpdate.isEmpty()) {
+            update keysToUpdate;
+        }
     }
 }

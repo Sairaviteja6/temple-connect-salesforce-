@@ -116,35 +116,11 @@
                 <enableHover>true</enableHover>
                 <expandOthers>false</expandOthers>
                 <groupingSortProperties/>
-                <header>Devotee Memberships by Temple</header>
+                <header>Devotees by Temple</header>
                 <legendPosition>Bottom</legendPosition>
-                <report>Temple_Connect_Reports/Devotee_Memberships_by_Temple</report>
+                <report>Temple_Connect_Reports/Devotees_by_Temple</report>
                 <showPercentage>false</showPercentage>
                 <showPicturesOnCharts>false</showPicturesOnCharts>
-                <showValues>true</showValues>
-                <sortBy>RowLabelAscending</sortBy>
-                <useReportChart>false</useReportChart>
-            </dashboardComponent>
-            <rowIndex>16</rowIndex>
-            <rowSpan>8</rowSpan>
-        </dashboardGridComponents>
-        <dashboardGridComponents>
-            <colSpan>6</colSpan>
-            <columnIndex>6</columnIndex>
-            <dashboardComponent>
-                <autoselectColumnsFromReport>true</autoselectColumnsFromReport>
-                <chartAxisRange>Auto</chartAxisRange>
-                <componentType>Column</componentType>
-                <displayUnits>Auto</displayUnits>
-                <drillEnabled>false</drillEnabled>
-                <drillToDetailEnabled>false</drillToDetailEnabled>
-                <enableHover>true</enableHover>
-                <expandOthers>false</expandOthers>
-                <groupingSortProperties/>
-                <header>Event Registrations by Temple</header>
-                <legendPosition>Bottom</legendPosition>
-                <report>Temple_Connect_Reports/Event_Registrations_by_Temple</report>
-                <showPercentage>false</showPercentage>
                 <showValues>true</showValues>
                 <sortBy>RowLabelAscending</sortBy>
                 <useReportChart>false</useReportChart>
@@ -155,9 +131,8 @@
         <numberOfColumns>12</numberOfColumns>
         <rowHeight>36</rowHeight>
     </dashboardGridLayout>
-    <dashboardType>SpecifiedUser</dashboardType>
+    <dashboardType>LoggedInUser</dashboardType>
     <isGridLayout>true</isGridLayout>
-    <runningUser>23jr1a05b8.91642e2f274a@agentforce.com</runningUser>
     <textColor>#000000</textColor>
     <title>Temple Connect Executive Dashboard</title>
     <titleColor>#000000</titleColor>

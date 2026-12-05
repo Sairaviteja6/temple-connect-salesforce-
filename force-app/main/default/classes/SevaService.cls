@@ -1,5 +1,6 @@
 /**
- * @description Service class for Seva catalogue management and slot-checked Seva bookings.
+ * @description Service class for Seva catalogue management and simplified employee-operated Seva bookings
+ *              (Requested -> Confirmed -> Completed / Cancelled), with optional Seva_Slot__c support.
  */
 public with sharing class SevaService {
     @AuraEnabled(cacheable=true)
@@ -30,7 +31,7 @@ public with sharing class SevaService {
                 SELECT Id, Name, Temple__c, Temple__r.Name, Seva__c, Seva__r.Name, Seva_Slot__c, Seva_Slot__r.Slot_Label__c,
                        Devotee__c, Devotee__r.Name, Booking_Date__c, Slot_Time__c,
                        Quantity__c, Total_Amount__c, Status__c, Assigned_Priest_Name__c,
-                       Sankalpam_Notes__c, Expires_At__c
+                       Sankalpam_Notes__c
                 FROM Seva_Booking__c
                 WHERE Temple__c = :templeId
                 WITH USER_MODE
@@ -42,7 +43,7 @@ public with sharing class SevaService {
             SELECT Id, Name, Temple__c, Temple__r.Name, Seva__c, Seva__r.Name, Seva_Slot__c, Seva_Slot__r.Slot_Label__c,
                    Devotee__c, Devotee__r.Name, Booking_Date__c, Slot_Time__c,
                    Quantity__c, Total_Amount__c, Status__c, Assigned_Priest_Name__c,
-                   Sankalpam_Notes__c, Expires_At__c
+                   Sankalpam_Notes__c
             FROM Seva_Booking__c
             WITH USER_MODE
             ORDER BY Booking_Date__c DESC, CreatedDate DESC
@@ -143,7 +144,7 @@ public with sharing class SevaService {
     }
 
     /**
-     * @description Concurrency-safe booking directly against a Seva_Slot__c locked with FOR UPDATE.
+     * @description Optional slot-linked booking (kept for Seva_Slot__c schedule metadata without expiry timers).
      */
     @AuraEnabled
     public static Seva_Booking__c bookSevaSlot(
@@ -178,21 +179,25 @@ public with sharing class SevaService {
         }
         Seva_Slot__c slot = slots[0];
         TempleSharingService.assertTempleAccess(slot.Temple__c);
-        if (slot.Seva__r.Is_Active__c != true || (slot.Slot_Status__c != 'Open' && slot.Slot_Status__c != 'Full')) {
+        verifyDevoteeBelongsToTemple(devoteeId, slot.Temple__c);
+
+        if (slot.Seva__r.Is_Active__c != true || slot.Slot_Status__c == 'Cancelled' || slot.Slot_Status__c == 'Closed') {
             throw new AuraHandledException('Selected Seva Slot is not open for booking.');
         }
 
         Decimal cap = slot.Capacity__c != null ? slot.Capacity__c : 0;
         Decimal booked = slot.Booked_Quantity__c != null ? slot.Booked_Quantity__c : 0;
-        if (booked + quantity > cap) {
+        if (cap > 0 && booked + quantity > cap) {
             throw new AuraHandledException(
                 'Insufficient Seva slot capacity. Remaining slots: ' + Integer.valueOf(Math.max(0, cap - booked))
             );
         }
 
-        String effStatus = String.isBlank(initialStatus) ? 'Confirmed' : initialStatus;
+        String effStatus = String.isBlank(initialStatus) ? 'Requested' : initialStatus;
         slot.Booked_Quantity__c = booked + quantity;
-        slot.Slot_Status__c = slot.Booked_Quantity__c >= cap ? 'Full' : 'Open';
+        if (cap > 0 && slot.Booked_Quantity__c >= cap) {
+            slot.Slot_Status__c = 'Full';
+        }
         update slot;
 
         String mappedTime = normalizeSlotTime(slot.Slot_Label__c);
@@ -206,7 +211,6 @@ public with sharing class SevaService {
             Quantity__c = quantity,
             Total_Amount__c = (slot.Seva__r.Fee__c != null ? slot.Seva__r.Fee__c : 0) * quantity,
             Status__c = effStatus,
-            Expires_At__c = effStatus == 'Pending' ? System.now().addMinutes(30) : null,
             Assigned_Coordinator__c = UserInfo.getUserId(),
             Assigned_Priest_Name__c = assignedPriestName,
             Sankalpam_Notes__c = sankalpamNotes
@@ -219,7 +223,8 @@ public with sharing class SevaService {
     }
 
     /**
-     * @description Books a Seva for a Devotee using a concurrency-locked Seva_Slot__c for that date and timing.
+     * @description Simplified employee-operated Seva booking creating a Requested booking directly
+     *              for a temple-scoped Devotee without requiring Seva_Slot__c locking/expiry.
      */
     @AuraEnabled
     public static Seva_Booking__c bookSeva(
@@ -244,7 +249,7 @@ public with sharing class SevaService {
         String effSlotTime = String.isBlank(slotTime) ? 'Morning' : slotTime;
 
         List<Seva__c> sevas = [
-            SELECT Id, Temple__c, Fee__c, Default_Daily_Slots__c, Is_Active__c
+            SELECT Id, Temple__c, Fee__c, Is_Active__c
             FROM Seva__c
             WHERE Id = :sevaId
             WITH USER_MODE
@@ -255,35 +260,39 @@ public with sharing class SevaService {
         }
         Seva__c seva = sevas[0];
         TempleSharingService.assertTempleAccess(seva.Temple__c);
+        verifyDevoteeBelongsToTemple(devoteeId, seva.Temple__c);
 
-        // Lock or initialize Seva_Slot__c for this Seva + Date + Timing
-        List<Seva_Slot__c> matchingSlots = [
-            SELECT Id
-            FROM Seva_Slot__c
-            WHERE Seva__c = :seva.Id AND Slot_Date__c = :bookingDate AND Slot_Label__c = :effSlotTime
-            WITH USER_MODE
-            LIMIT 1
-            FOR UPDATE
-        ];
-        Id targetSlotId;
-        if (matchingSlots.isEmpty()) {
-            Integer cap = seva.Default_Daily_Slots__c != null ? Integer.valueOf(seva.Default_Daily_Slots__c) : 25;
-            Seva_Slot__c autoSlot = createSevaSlot(seva.Id, bookingDate, effSlotTime, cap);
-            targetSlotId = autoSlot.Id;
-        } else {
-            targetSlotId = matchingSlots[0].Id;
-        }
-
-        return bookSevaSlot(targetSlotId, devoteeId, qty, assignedPriestName, sankalpamNotes, 'Confirmed');
+        Seva_Booking__c booking = new Seva_Booking__c(
+            Temple__c = seva.Temple__c,
+            Seva__c = seva.Id,
+            Devotee__c = devoteeId,
+            Booking_Date__c = bookingDate,
+            Slot_Time__c = effSlotTime,
+            Quantity__c = qty,
+            Total_Amount__c = (seva.Fee__c != null ? seva.Fee__c : 0) * qty,
+            Status__c = 'Requested',
+            Assigned_Coordinator__c = UserInfo.getUserId(),
+            Assigned_Priest_Name__c = assignedPriestName,
+            Sankalpam_Notes__c = sankalpamNotes
+        );
+        SObjectAccessDecision dec = Security.stripInaccessible(AccessType.CREATABLE, new List<Seva_Booking__c>{ booking });
+        insert dec.getRecords();
+        Seva_Booking__c inserted = (Seva_Booking__c) dec.getRecords()[0];
+        TempleSharingService.shareByTemple(new List<SObject>{ inserted }, 'Seva_Booking__Share', 'Temple__c');
+        return inserted;
     }
 
     /**
-     * @description Updates booking status and releases Seva_Slot__c capacity on cancellation.
+     * @description Updates Seva booking lifecycle status (Requested -> Confirmed -> Completed / Cancelled)
+     *              and releases any linked Seva_Slot__c capacity on cancellation.
      */
     @AuraEnabled
     public static void updateBookingStatus(Id bookingId, String newStatus) {
         if (!FeatureManagement.checkPermission('TC_Manage_Sevas')) {
             throw new AuraHandledException('You do not have permission to update Seva bookings.');
+        }
+        if (bookingId == null || String.isBlank(newStatus)) {
+            throw new AuraHandledException('Booking ID and target status are required.');
         }
         List<Seva_Booking__c> bookings = [
             SELECT Id, Temple__c, Seva_Slot__c, Quantity__c, Status__c
@@ -298,10 +307,7 @@ public with sharing class SevaService {
         Seva_Booking__c b = bookings[0];
         TempleSharingService.assertTempleAccess(b.Temple__c);
 
-        Boolean wasHoldingCapacity = (b.Status__c == 'Confirmed' || b.Status__c == 'Pending' || b.Status__c == 'Completed');
-        Boolean willRelease = (newStatus == 'Cancelled');
-
-        if (b.Seva_Slot__c != null && wasHoldingCapacity && willRelease) {
+        if (b.Seva_Slot__c != null && newStatus == 'Cancelled' && b.Status__c != 'Cancelled') {
             List<Seva_Slot__c> slots = [
                 SELECT Id, Capacity__c, Booked_Quantity__c, Slot_Status__c
                 FROM Seva_Slot__c
@@ -326,25 +332,17 @@ public with sharing class SevaService {
         update dec.getRecords();
     }
 
-    /**
-     * @description Cancels expired Pending bookings and releases reserved Seva_Slot__c capacity.
-     */
-    @AuraEnabled
-    public static Integer releaseExpiredPendingBookings() {
-        if (!FeatureManagement.checkPermission('TC_Manage_Sevas')) {
-            throw new AuraHandledException('You do not have permission to manage Seva bookings.');
-        }
-        List<Seva_Booking__c> expired = [
+    private static void verifyDevoteeBelongsToTemple(Id devoteeId, Id templeId) {
+        List<Contact> matching = [
             SELECT Id
-            FROM Seva_Booking__c
-            WHERE Status__c = 'Pending' AND Expires_At__c != null AND Expires_At__c < :System.now()
+            FROM Contact
+            WHERE Id = :devoteeId AND AccountId = :templeId
             WITH USER_MODE
-            LIMIT 50
+            LIMIT 1
         ];
-        for (Seva_Booking__c b : expired) {
-            updateBookingStatus(b.Id, 'Cancelled');
+        if (matching.isEmpty()) {
+            throw new AuraHandledException('Selected Devotee does not belong to the Seva Temple.');
         }
-        return expired.size();
     }
 
     private static String normalizeSlotTime(String slotLabel) {

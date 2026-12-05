@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <DuplicateRule xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-    <actionOnInsert>Block</actionOnInsert>
-    <actionOnUpdate>Block</actionOnUpdate>
-    <alertText>A Devotee record with this Email or Phone already exists in Temple Connect. Link the existing Contact using a Temple Membership instead of creating a duplicate.</alertText>
-    <description>Prevents creating duplicate Devotee Contact records across affiliated temples.</description>
+    <actionOnInsert>Allow</actionOnInsert>
+    <actionOnUpdate>Allow</actionOnUpdate>
+    <alertText>A Devotee record with this Email already exists within this Temple. Same-temple mobile uniqueness is enforced separately via Temple Mobile Key.</alertText>
+    <description>Warns on duplicate Email within the same Temple Account while permitting separate profiles across temples.</description>
     <duplicateRuleFilter xsi:nil="true"/>
     <duplicateRuleMatchRules>
         <matchRuleSObjectType>Contact</matchRuleSObjectType>
@@ -12,6 +12,10 @@
     </duplicateRuleMatchRules>
     <isActive>true</isActive>
     <masterLabel>Devotee Duplicate Rule</masterLabel>
+    <operationsOnInsert>Alert</operationsOnInsert>
+    <operationsOnInsert>Report</operationsOnInsert>
+    <operationsOnUpdate>Alert</operationsOnUpdate>
+    <operationsOnUpdate>Report</operationsOnUpdate>
     <securityOption>BypassSharingRules</securityOption>
     <sortOrder>2</sortOrder>
 </DuplicateRule>

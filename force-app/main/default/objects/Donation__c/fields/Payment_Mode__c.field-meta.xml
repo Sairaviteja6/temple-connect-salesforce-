@@ -11,6 +11,7 @@
             <sorted>false</sorted>
             <value><fullName>Cash</fullName><default>true</default><label>Cash</label></value>
             <value><fullName>UPI</fullName><default>false</default><label>UPI</label></value>
+            <value><fullName>Card</fullName><default>false</default><label>Card</label></value>
             <value><fullName>Bank Transfer</fullName><default>false</default><label>Bank Transfer</label></value>
             <value><fullName>Cheque</fullName><default>false</default><label>Cheque</label></value>
             <value><fullName>Online</fullName><default>false</default><label>Online</label></value>

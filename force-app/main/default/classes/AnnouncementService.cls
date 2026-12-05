@@ -75,6 +75,11 @@ public with sharing class AnnouncementService {
     }
 
     private static void notifyOptedInDevotees(Announcement__c ann) {
+        if (!Schema.sObjectType.Contact.isAccessible()
+            || !Schema.sObjectType.Contact.fields.Communication_Consent__c.isAccessible()
+            || !Schema.sObjectType.Contact.fields.Email_Opt_In__c.isAccessible()) {
+            return;
+        }
         List<Contact> recipients;
         if (ann.Scope__c == 'Temple-Specific' && ann.Temple__c != null) {
             recipients = [
@@ -83,11 +88,7 @@ public with sharing class AnnouncementService {
                 WHERE Email != null
                   AND Communication_Consent__c = true
                   AND Email_Opt_In__c = true
-                  AND Id IN (
-                      SELECT Devotee__c
-                      FROM Temple_Membership__c
-                      WHERE Temple__c = :ann.Temple__c AND Membership_Status__c = 'Active'
-                  )
+                  AND AccountId = :ann.Temple__c
                 WITH USER_MODE
                 LIMIT 10
             ];

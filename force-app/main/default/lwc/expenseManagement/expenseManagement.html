@@ -79,6 +79,7 @@
                     </div>
                     <footer class="slds-modal__footer">
                         <lightning-button label="Cancel" onclick={closeModal} class="slds-var-m-right_small"></lightning-button>
+                        <lightning-button label="Save Draft" onclick={handleSaveDraft} disabled={isSaving} class="slds-var-m-right_small"></lightning-button>
                         <lightning-button label="Submit Expense" variant="brand" onclick={handleSaveExpense} disabled={isSaving}></lightning-button>
                     </footer>
                 </div>

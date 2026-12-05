@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Adjustment_Direction__c</fullName>
+    <description>Governs whether an Adjustment or Return transaction increases or decreases Current_Stock__c.</description>
+    <label>Adjustment Direction</label>
+    <required>false</required>
+    <trackHistory>true</trackHistory>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>Increase</fullName><default>true</default><label>Increase</label></value>
+            <value><fullName>Decrease</fullName><default>false</default><label>Decrease</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

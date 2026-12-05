@@ -1,6 +1,6 @@
 /**
- * @description Service class for recording Donations, generating sequential Receipts,
- *              and computing daily, monthly, and yearly financial summaries.
+ * @description Service class for recording manual Donations, issuing concurrency-safe sequential
+ *              Receipts, computing Temple financial summaries, and generating Statements.
  */
 public with sharing class DonationService {
     public class DonationInput {
@@ -46,6 +46,8 @@ public with sharing class DonationService {
         @AuraEnabled public Decimal monthDonations = 0;
         @AuraEnabled public Decimal yearDonations = 0;
         @AuraEnabled public Decimal totalDonations = 0;
+        @AuraEnabled public Decimal totalSevaFees = 0;
+        @AuraEnabled public Decimal totalPrasadamSales = 0;
         @AuraEnabled public Decimal totalExpenses = 0;
         @AuraEnabled public Decimal netBalance = 0;
     }
@@ -85,7 +87,7 @@ public with sharing class DonationService {
     }
 
     /**
-     * @description Records a donation and automatically generates an official Donation Receipt.
+     * @description Records a manual donation for an authorized Temple and issues an official Receipt.
      */
     @AuraEnabled
     public static DonationRecordResult recordDonationAndGenerateReceipt(DonationInput input) {
@@ -111,6 +113,19 @@ public with sharing class DonationService {
             throw new AuraHandledException('Target Temple is invalid or inaccessible.');
         }
         TempleSharingService.assertTempleAccess(input.templeId);
+
+        if (!anon) {
+            List<Contact> matchingContacts = [
+                SELECT Id, AccountId
+                FROM Contact
+                WHERE Id = :input.devoteeId AND AccountId = :input.templeId
+                WITH USER_MODE
+                LIMIT 1
+            ];
+            if (matchingContacts.isEmpty()) {
+                throw new AuraHandledException('Selected Devotee does not belong to the target Temple.');
+            }
+        }
 
         String effStatus = String.isBlank(input.initialStatus) ? 'Recorded' : input.initialStatus;
         Boolean issueNow = (effStatus == 'Recorded' || effStatus == 'Verified');
@@ -149,15 +164,6 @@ public with sharing class DonationService {
         result.donationNumber = insertedDon.Name;
 
         if (!issueNow) {
-            Payment_Transaction__c ptx = new Payment_Transaction__c(
-                Donation__c = donationId,
-                Gateway_Name__c = String.isBlank(input.gatewayName) ? 'Manual / Gateway Pending' : input.gatewayName,
-                Payment_Status__c = effStatus == 'Failed' ? 'Failed' : 'Pending',
-                Transaction_Amount__c = input.amount,
-                Payment_Reference__c = input.referenceNumber
-            );
-            SObjectAccessDecision ptxDec = Security.stripInaccessible(AccessType.CREATABLE, new List<Payment_Transaction__c>{ ptx });
-            insert ptxDec.getRecords();
             return result;
         }
 
@@ -186,7 +192,7 @@ public with sharing class DonationService {
     }
 
     /**
-     * @description Confirms a Pending/Initiated online donation payment and issues a unique official receipt.
+     * @description Retained for legacy confirmation compatibility; ensures receipt sharing matches temple rules.
      */
     @AuraEnabled
     public static DonationRecordResult confirmPaymentAndIssueReceipt(
@@ -213,6 +219,7 @@ public with sharing class DonationService {
             throw new AuraHandledException('Donation not found or inaccessible.');
         }
         Donation__c don = donations[0];
+        TempleSharingService.assertTempleAccess(don.Temple__c);
 
         List<Donation_Receipt__c> existingIssued = [
             SELECT Id, Receipt_Number__c
@@ -223,27 +230,6 @@ public with sharing class DonationService {
         ];
         if (!existingIssued.isEmpty()) {
             throw new AuraHandledException('An active receipt has already been issued for this donation.');
-        }
-
-        List<Payment_Transaction__c> ptxs = [
-            SELECT Id, Payment_Status__c
-            FROM Payment_Transaction__c
-            WHERE Donation__c = :donationId
-            WITH USER_MODE
-            LIMIT 1
-        ];
-        Payment_Transaction__c ptx = ptxs.isEmpty() ? new Payment_Transaction__c(Donation__c = donationId, Transaction_Amount__c = don.Amount__c) : ptxs[0];
-        if (!String.isBlank(gatewayName)) ptx.Gateway_Name__c = gatewayName;
-        if (!String.isBlank(gatewayTxId)) ptx.Gateway_Transaction_ID__c = gatewayTxId;
-        if (!String.isBlank(paymentReference)) ptx.Payment_Reference__c = paymentReference;
-        ptx.Payment_Status__c = 'Captured';
-        ptx.Verified_At__c = System.now();
-        if (ptx.Id == null) {
-            SObjectAccessDecision pIns = Security.stripInaccessible(AccessType.CREATABLE, new List<Payment_Transaction__c>{ ptx });
-            insert pIns.getRecords();
-        } else {
-            SObjectAccessDecision pUpd = Security.stripInaccessible(AccessType.UPDATABLE, new List<Payment_Transaction__c>{ ptx });
-            update pUpd.getRecords();
         }
 
         Donation__c donUpd = new Donation__c(
@@ -268,6 +254,7 @@ public with sharing class DonationService {
         );
         SObjectAccessDecision rDec = Security.stripInaccessible(AccessType.CREATABLE, new List<Donation_Receipt__c>{ receipt });
         insert rDec.getRecords();
+        TempleSharingService.shareByTemple(rDec.getRecords(), 'Donation_Receipt__Share', 'Temple__c');
 
         DonationRecordResult res = new DonationRecordResult();
         res.donationId = don.Id;
@@ -277,9 +264,6 @@ public with sharing class DonationService {
         return res;
     }
 
-    /**
-     * @description Lists donations filtered optionally by Temple and Date range.
-     */
     @AuraEnabled(cacheable=true)
     public static List<DonationRow> getDonations(Id templeId, Date startDate, Date endDate) {
         String baseQuery =
@@ -349,7 +333,8 @@ public with sharing class DonationService {
     }
 
     /**
-     * @description Computes Today, Month-to-Date, Year-to-Date Donations and Total Expenses / Net Balance.
+     * @description Computes Temple Financial Summary using Net Operating Surplus =
+     *              Donations + Paid Seva Fees + Prasadam Sales - Expenses.
      */
     @AuraEnabled(cacheable=true)
     public static FinancialSummary getFinancialSummary(Id templeId) {
@@ -376,14 +361,46 @@ public with sharing class DonationService {
         for (Donation__c d : donations) {
             Decimal amt = d.Amount__c != null ? d.Amount__c : 0;
             summary.totalDonations += amt;
-            if (d.Donation_Date__c >= startOfYear) {
-                summary.yearDonations += amt;
+            if (d.Donation_Date__c >= startOfYear) summary.yearDonations += amt;
+            if (d.Donation_Date__c >= startOfMonth) summary.monthDonations += amt;
+            if (d.Donation_Date__c >= startOfToday) summary.todayDonations += amt;
+        }
+
+        if (Schema.sObjectType.Seva_Booking__c.isAccessible()) {
+            List<AggregateResult> sevaAgg = templeId != null
+                ? [
+                    SELECT SUM(Total_Amount__c) totalAmt
+                    FROM Seva_Booking__c
+                    WHERE Temple__c = :templeId AND Status__c IN ('Confirmed', 'Completed')
+                    WITH USER_MODE
+                ]
+                : [
+                    SELECT SUM(Total_Amount__c) totalAmt
+                    FROM Seva_Booking__c
+                    WHERE Status__c IN ('Confirmed', 'Completed')
+                    WITH USER_MODE
+                ];
+            if (!sevaAgg.isEmpty() && sevaAgg[0].get('totalAmt') != null) {
+                summary.totalSevaFees = (Decimal) sevaAgg[0].get('totalAmt');
             }
-            if (d.Donation_Date__c >= startOfMonth) {
-                summary.monthDonations += amt;
-            }
-            if (d.Donation_Date__c >= startOfToday) {
-                summary.todayDonations += amt;
+        }
+
+        if (Schema.sObjectType.Stock_Transaction__c.isAccessible()) {
+            List<AggregateResult> saleAgg = templeId != null
+                ? [
+                    SELECT SUM(Sale_Amount__c) totalAmt
+                    FROM Stock_Transaction__c
+                    WHERE Temple__c = :templeId AND Transaction_Type__c = 'Sale'
+                    WITH USER_MODE
+                ]
+                : [
+                    SELECT SUM(Sale_Amount__c) totalAmt
+                    FROM Stock_Transaction__c
+                    WHERE Transaction_Type__c = 'Sale'
+                    WITH USER_MODE
+                ];
+            if (!saleAgg.isEmpty() && saleAgg[0].get('totalAmt') != null) {
+                summary.totalPrasadamSales = (Decimal) saleAgg[0].get('totalAmt');
             }
         }
 
@@ -400,27 +417,30 @@ public with sharing class DonationService {
                 WHERE Approval_Status__c IN ('Approved', 'Paid')
                 WITH USER_MODE
             ];
-
         if (!expAgg.isEmpty() && expAgg[0].get('totalAmt') != null) {
             summary.totalExpenses = (Decimal) expAgg[0].get('totalAmt');
         }
-        summary.netBalance = summary.totalDonations - summary.totalExpenses;
+
+        summary.netBalance = (summary.totalDonations + summary.totalSevaFees + summary.totalPrasadamSales) - summary.totalExpenses;
         return summary;
     }
 
-    /**
-     * @description Generates grouped Income & Expenditure statement for a Temple or entire Organization.
-     */
     @AuraEnabled(cacheable=true)
     public static IncomeExpenditureStatement getIncomeExpenditureStatement(Id templeId, Date startDate, Date endDate) {
         return getIncomeExpenditureStatementByOrg(null, templeId, startDate, endDate);
     }
 
     /**
-     * @description Generates grouped Income & Expenditure statement filtered optionally by Parent Organization and/or Temple.
+     * @description Generates grouped Income & Expenditure statement for an accessible Temple (includes
+     *              Donations + Paid Seva Fees + Prasadam Sales - Approved/Paid Expenses without double-counting).
      */
     @AuraEnabled(cacheable=true)
     public static IncomeExpenditureStatement getIncomeExpenditureStatementByOrg(Id organizationId, Id templeId, Date startDate, Date endDate) {
+        if (FeatureManagement.checkPermission('TC_Access_Peetham_Command') && templeId == null
+            && !Schema.sObjectType.Donation__c.isAccessible()) {
+            return AnalyticsController.getPeethamIncomeExpenditureStatement(organizationId, startDate, endDate);
+        }
+
         IncomeExpenditureStatement stmt = new IncomeExpenditureStatement();
         Date effStart = startDate != null ? startDate : Date.newInstance(Date.today().year(), 1, 1);
         Date effEnd = endDate != null ? endDate : Date.today();
@@ -445,18 +465,48 @@ public with sharing class DonationService {
             stmt.totalIncome += amt;
 
             String pKey = String.isBlank(d.Donation_Purpose__c) ? 'Other' : d.Donation_Purpose__c;
-            BreakdownItem pItem = byPurpose.containsKey(pKey) ? byPurpose.get(pKey) : new BreakdownItem();
-            pItem.label = pKey;
-            pItem.amount += amt;
-            pItem.recordCount++;
-            byPurpose.put(pKey, pItem);
+            addBreakdown(byPurpose, pKey, amt);
 
             String mKey = String.isBlank(d.Payment_Mode__c) ? 'Other' : d.Payment_Mode__c;
-            BreakdownItem mItem = byMode.containsKey(mKey) ? byMode.get(mKey) : new BreakdownItem();
-            mItem.label = mKey;
-            mItem.amount += amt;
-            mItem.recordCount++;
-            byMode.put(mKey, mItem);
+            addBreakdown(byMode, mKey, amt);
+        }
+
+        if (Schema.sObjectType.Seva_Booking__c.isAccessible()) {
+            String sevaQ =
+                'SELECT Total_Amount__c FROM Seva_Booking__c ' +
+                'WHERE Status__c IN (\'Confirmed\', \'Completed\') AND Booking_Date__c >= :effStart AND Booking_Date__c <= :effEnd';
+            if (templeId != null) {
+                sevaQ += ' AND Temple__c = :templeId';
+            } else if (organizationId != null) {
+                sevaQ += ' AND Temple__r.ParentId = :organizationId';
+            }
+            sevaQ += ' WITH USER_MODE';
+            for (Seva_Booking__c sb : (List<Seva_Booking__c>) Database.query(sevaQ)) {
+                Decimal amt = sb.Total_Amount__c != null ? sb.Total_Amount__c : 0;
+                if (amt > 0) {
+                    stmt.totalIncome += amt;
+                    addBreakdown(byPurpose, 'Paid Seva Fees', amt);
+                }
+            }
+        }
+
+        if (Schema.sObjectType.Stock_Transaction__c.isAccessible()) {
+            String saleQ =
+                'SELECT Sale_Amount__c FROM Stock_Transaction__c ' +
+                'WHERE Transaction_Type__c = \'Sale\' AND Transaction_Date__c >= :startDt AND Transaction_Date__c <= :endDt';
+            if (templeId != null) {
+                saleQ += ' AND Temple__c = :templeId';
+            } else if (organizationId != null) {
+                saleQ += ' AND Temple__r.ParentId = :organizationId';
+            }
+            saleQ += ' WITH USER_MODE';
+            for (Stock_Transaction__c st : (List<Stock_Transaction__c>) Database.query(saleQ)) {
+                Decimal amt = st.Sale_Amount__c != null ? st.Sale_Amount__c : 0;
+                if (amt > 0) {
+                    stmt.totalIncome += amt;
+                    addBreakdown(byPurpose, 'Prasadam Sales', amt);
+                }
+            }
         }
 
         String expQuery =
@@ -474,13 +524,8 @@ public with sharing class DonationService {
         for (Expense__c e : (List<Expense__c>) Database.query(expQuery)) {
             Decimal amt = e.Amount__c != null ? e.Amount__c : 0;
             stmt.totalExpenditure += amt;
-
             String cKey = String.isBlank(e.Expense_Category__c) ? 'Other' : e.Expense_Category__c;
-            BreakdownItem cItem = byCat.containsKey(cKey) ? byCat.get(cKey) : new BreakdownItem();
-            cItem.label = cKey;
-            cItem.amount += amt;
-            cItem.recordCount++;
-            byCat.put(cKey, cItem);
+            addBreakdown(byCat, cKey, amt);
         }
 
         stmt.incomeByPurpose.addAll(byPurpose.values());
@@ -490,9 +535,14 @@ public with sharing class DonationService {
         return stmt;
     }
 
-    /**
-     * @description Retrieves complete data for printing/viewing an official Donation Receipt.
-     */
+    private static void addBreakdown(Map<String, BreakdownItem> targetMap, String key, Decimal amt) {
+        BreakdownItem item = targetMap.containsKey(key) ? targetMap.get(key) : new BreakdownItem();
+        item.label = key;
+        item.amount += amt;
+        item.recordCount++;
+        targetMap.put(key, item);
+    }
+
     @AuraEnabled(cacheable=true)
     public static ReceiptPrintData getReceiptDetails(Id receiptId) {
         if (receiptId == null) {
@@ -548,9 +598,6 @@ public with sharing class DonationService {
         return data;
     }
 
-    /**
-     * @description Voids an issued receipt with a mandatory audit reason.
-     */
     @AuraEnabled
     public static void voidReceipt(Id receiptId, String reason) {
         if (!FeatureManagement.checkPermission('TC_Manage_Financials')) {

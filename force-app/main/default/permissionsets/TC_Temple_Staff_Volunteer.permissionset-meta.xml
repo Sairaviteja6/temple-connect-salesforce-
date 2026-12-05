@@ -21,6 +21,8 @@
     <fieldPermissions><editable>false</editable><field>Account.Temple_Code__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>false</editable><field>Account.Verification_Status__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>false</editable><field>Contact.Devotee_Code__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>false</editable><field>Contact.Normalized_Mobile__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>false</editable><field>Contact.Temple_Mobile_Key__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>false</editable><field>Temple_Membership__c.Joined_Date__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Volunteer_Assignment__c.Attendance_Status__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Volunteer_Assignment__c.Completion_Notes__c</field><readable>true</readable></fieldPermissions>
@@ -38,6 +40,5 @@
     <objectPermissions><allowCreate>false</allowCreate><allowDelete>false</allowDelete><allowEdit>true</allowEdit><allowRead>true</allowRead><modifyAllRecords>false</modifyAllRecords><object>Volunteer_Assignment__c</object><viewAllRecords>false</viewAllRecords></objectPermissions>
     <recordTypeVisibilities><recordType>Account.Temple</recordType><visible>true</visible></recordTypeVisibilities>
     <recordTypeVisibilities><recordType>Contact.Devotee</recordType><visible>true</visible></recordTypeVisibilities>
-    <tabSettings><tab>TC_Event_Management</tab><visibility>Visible</visibility></tabSettings>
     <tabSettings><tab>TC_Temple_Dashboard</tab><visibility>Visible</visibility></tabSettings>
 </PermissionSet>

@@ -1,5 +1,5 @@
 import { LightningElement, wire } from 'lwc';
-import { NavigationMixin } from 'lightning/navigation';
+import { NavigationMixin, CurrentPageReference } from 'lightning/navigation';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import getAccessibleTemples from '@salesforce/apex/TempleService.getAccessibleTemples';
 import searchDevotees from '@salesforce/apex/DevoteeService.searchDevotees';
@@ -7,11 +7,10 @@ import getDonations from '@salesforce/apex/DonationService.getDonations';
 import getFinancialSummary from '@salesforce/apex/DonationService.getFinancialSummary';
 import recordDonationAndGenerateReceipt from '@salesforce/apex/DonationService.recordDonationAndGenerateReceipt';
 import getReceiptDetails from '@salesforce/apex/DonationService.getReceiptDetails';
-import confirmPaymentAndIssueReceipt from '@salesforce/apex/DonationService.confirmPaymentAndIssueReceipt';
 import voidReceipt from '@salesforce/apex/DonationService.voidReceipt';
 import getCurrentUserContext from '@salesforce/apex/DevoteeService.getCurrentUserContext';
 
-const PAYMENT_MODES = ['Cash', 'UPI', 'Bank Transfer', 'Cheque', 'Online'];
+const PAYMENT_MODES = ['Cash', 'UPI', 'Card', 'Bank Transfer'];
 const PURPOSES = ['General Hundi', 'Annadanam', 'Temple Construction', 'Festival', 'Vedic Education', 'Seva', 'Other'];
 
 const COLUMNS = [
@@ -28,7 +27,6 @@ const COLUMNS = [
         type: 'action',
         typeAttributes: {
             rowActions: [
-                { label: 'Confirm Pending Payment', name: 'confirm_payment' },
                 { label: 'View / Print Receipt', name: 'print_receipt' },
                 { label: 'Download PDF Receipt', name: 'pdf_receipt' },
                 { label: 'Void Receipt', name: 'void_receipt' },
@@ -58,7 +56,32 @@ export default class DonationManagement extends NavigationMixin(LightningElement
     receiptData;
     voidTarget = {};
     voidReason = '';
+    preselectedDevoteeId = '';
     form = this.blankForm();
+
+    @wire(CurrentPageReference)
+    wiredPageRef(pageRef) {
+        const state = pageRef?.state || {};
+        if (state.c__templeId || state.c__devoteeId) {
+            const targetTemple = state.c__templeId || (this.templeFilter !== 'ALL' ? this.templeFilter : '');
+            const targetDevotee = state.c__devoteeId || '';
+            if (targetTemple) {
+                this.templeFilter = targetTemple;
+            }
+            this.preselectedDevoteeId = targetDevotee;
+            this.form = {
+                ...this.blankForm(),
+                templeId: targetTemple || this.form.templeId || (this.temples[0]?.id || ''),
+                devoteeId: targetDevotee,
+                isAnonymous: false
+            };
+            this.loadDevoteeOptions(this.form.templeId);
+            this.loadData();
+            if (targetDevotee) {
+                this.showRecordModal = true;
+            }
+        }
+    }
 
     @wire(getCurrentUserContext)
     wiredCtx({ data }) {
@@ -94,13 +117,6 @@ export default class DonationManagement extends NavigationMixin(LightningElement
         };
     }
 
-    get initialStatusOptions() {
-        return [
-            { label: 'Recorded (Paid & Issue Receipt)', value: 'Recorded' },
-            { label: 'Pending (Awaiting Gateway Confirmation)', value: 'Pending' }
-        ];
-    }
-
     get canManageFinancials() {
         return Boolean(this.userContext?.canManageFinancials);
     }
@@ -129,9 +145,12 @@ export default class DonationManagement extends NavigationMixin(LightningElement
         return this.donations.length > 0;
     }
 
-    async loadDevoteeOptions() {
+    async loadDevoteeOptions(templeIdOverride) {
         try {
-            this.devotees = await searchDevotees({ searchTerm: '', templeId: null });
+            const tId = templeIdOverride !== undefined
+                ? (templeIdOverride || null)
+                : (this.templeFilter === 'ALL' ? null : this.templeFilter);
+            this.devotees = await searchDevotees({ searchTerm: '', templeId: tId });
         } catch (err) {
             // Non-blocking if user lacks Contact read
         }
@@ -156,6 +175,7 @@ export default class DonationManagement extends NavigationMixin(LightningElement
 
     handleTempleFilterChange(event) {
         this.templeFilter = event.detail.value;
+        this.loadDevoteeOptions();
         this.loadData();
     }
 
@@ -169,7 +189,8 @@ export default class DonationManagement extends NavigationMixin(LightningElement
 
     openRecordModal() {
         const defaultTemple = this.templeFilter !== 'ALL' ? this.templeFilter : (this.temples[0]?.id || '');
-        this.form = { ...this.blankForm(), templeId: defaultTemple };
+        this.form = { ...this.blankForm(), templeId: defaultTemple, devoteeId: this.preselectedDevoteeId || '' };
+        this.loadDevoteeOptions(defaultTemple);
         this.showRecordModal = true;
     }
 
@@ -181,7 +202,12 @@ export default class DonationManagement extends NavigationMixin(LightningElement
 
     handleFormChange(event) {
         const field = event.currentTarget.dataset.field;
-        this.form = { ...this.form, [field]: event.detail.value };
+        const val = event.detail.value;
+        this.form = { ...this.form, [field]: val };
+        if (field === 'templeId') {
+            this.form = { ...this.form, devoteeId: '' };
+            this.loadDevoteeOptions(val);
+        }
     }
 
     handleAnonymousChange(event) {
@@ -229,29 +255,7 @@ export default class DonationManagement extends NavigationMixin(LightningElement
     async handleRowAction(event) {
         const action = event.detail.action.name;
         const row = event.detail.row;
-        if (action === 'confirm_payment') {
-            if (row.status !== 'Pending' && row.status !== 'Initiated') {
-                this.showToast('Already Settled', 'Only Pending or Initiated donations need payment confirmation.', 'info');
-                return;
-            }
-            this.isSaving = true;
-            try {
-                const res = await confirmPaymentAndIssueReceipt({
-                    donationId: row.id,
-                    gatewayName: row.paymentMode,
-                    gatewayTxId: row.referenceNumber || `CONF-${Date.now()}`,
-                    paymentReference: row.referenceNumber || `CONF-${Date.now()}`
-                });
-                this.showToast('Payment Confirmed', `Receipt ${res.receiptNumber} issued.`, 'success');
-                await this.loadData();
-                this.receiptData = await getReceiptDetails({ receiptId: res.receiptId });
-                this.showReceiptModal = true;
-            } catch (err) {
-                this.showToast('Error', this.extractError(err), 'error');
-            } finally {
-                this.isSaving = false;
-            }
-        } else if (action === 'print_receipt' && row.receiptId) {
+        if (action === 'print_receipt' && row.receiptId) {
             try {
                 this.receiptData = await getReceiptDetails({ receiptId: row.receiptId });
                 this.showReceiptModal = true;

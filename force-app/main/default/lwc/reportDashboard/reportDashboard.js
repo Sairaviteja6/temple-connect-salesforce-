@@ -11,11 +11,11 @@ const BREAKDOWN_COLUMNS = [
     { label: 'Code', fieldName: 'templeCode' },
     { label: 'Temple / Branch', fieldName: 'templeName' },
     { label: 'Parent Organization', fieldName: 'parentOrgName' },
-    { label: 'Relationship', fieldName: 'relationshipType' },
     { label: 'Donations', fieldName: 'donations', type: 'currency', typeAttributes: { currencyCode: 'INR' } },
+    { label: 'Seva Fees', fieldName: 'sevaRevenue', type: 'currency', typeAttributes: { currencyCode: 'INR' } },
+    { label: 'Prasadam Sales', fieldName: 'prasadamSales', type: 'currency', typeAttributes: { currencyCode: 'INR' } },
     { label: 'Expenses', fieldName: 'expenses', type: 'currency', typeAttributes: { currencyCode: 'INR' } },
-    { label: 'Net Balance', fieldName: 'netBalance', type: 'currency', typeAttributes: { currencyCode: 'INR' } },
-    { label: 'Devotees', fieldName: 'devotees', type: 'number' },
+    { label: 'Net Surplus', fieldName: 'netBalance', type: 'currency', typeAttributes: { currencyCode: 'INR' } },
     { label: 'Sevas', fieldName: 'sevaBookings', type: 'number' },
     { label: 'Low Stock', fieldName: 'lowStockItems', type: 'number' }
 ];

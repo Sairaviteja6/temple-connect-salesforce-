@@ -73,10 +73,18 @@
                     <div class="slds-modal__content slds-var-p-around_medium">
                         <lightning-combobox label="Inventory Item" required value={txForm.inventoryItemId} options={itemOptions} data-field="inventoryItemId" onchange={handleTxFormChange} class="slds-var-m-bottom_small"></lightning-combobox>
                         <lightning-combobox label="Transaction Type" required value={txForm.transactionType} options={txTypeOptions} data-field="transactionType" onchange={handleTxFormChange} class="slds-var-m-bottom_small"></lightning-combobox>
+                        <template if:true={isAdjustmentTx}>
+                            <lightning-combobox label="Adjustment Direction" required value={txForm.adjustmentDirection} options={adjustmentDirectionOptions} data-field="adjustmentDirection" onchange={handleTxFormChange} class="slds-var-m-bottom_small"></lightning-combobox>
+                        </template>
                         <lightning-input type="number" step="0.01" min="0.01" label="Quantity" required value={txForm.quantity} data-field="quantity" onchange={handleTxFormChange} class="slds-var-m-bottom_small"></lightning-input>
-                        <lightning-input type="number" step="0.01" min="0" label="Unit Cost (INR)" value={txForm.unitCost} data-field="unitCost" onchange={handleTxFormChange} class="slds-var-m-bottom_small"></lightning-input>
-                        <lightning-input label="Vendor Name" value={txForm.vendorName} data-field="vendorName" onchange={handleTxFormChange} class="slds-var-m-bottom_small"></lightning-input>
-                        <lightning-input type="checkbox" label="Also Create Inventory Purchase Expense" checked={txForm.createExpense} onchange={handleCreateExpenseToggle} class="slds-var-m-bottom_small"></lightning-input>
+                        <template if:true={isPurchaseTx}>
+                            <lightning-input type="number" step="0.01" min="0" label="Unit Cost (INR)" value={txForm.unitCost} data-field="unitCost" onchange={handleTxFormChange} class="slds-var-m-bottom_small"></lightning-input>
+                            <lightning-input label="Vendor Name" value={txForm.vendorName} data-field="vendorName" onchange={handleTxFormChange} class="slds-var-m-bottom_small"></lightning-input>
+                            <lightning-input type="checkbox" label="Also Create Approved Inventory Purchase Expense" checked={txForm.createExpense} onchange={handleCreateExpenseToggle} class="slds-var-m-bottom_small"></lightning-input>
+                        </template>
+                        <template if:true={isSaleTx}>
+                            <lightning-input type="number" step="0.01" min="1" label="Prasadam / Counter Sale Amount (INR)" required value={txForm.saleAmount} data-field="saleAmount" onchange={handleTxFormChange} class="slds-var-m-bottom_small"></lightning-input>
+                        </template>
                         <lightning-textarea label="Notes" value={txForm.notes} data-field="notes" onchange={handleTxFormChange}></lightning-textarea>
                     </div>
                     <footer class="slds-modal__footer">

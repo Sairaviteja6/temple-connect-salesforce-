@@ -64,11 +64,11 @@
         <style>TwoColumnsTopToBottom</style>
     </layoutSections>
     <relatedLists>
-        <fields>NAME</fields>
-        <fields>Devotee__c</fields>
-        <fields>Membership_Status__c</fields>
-        <fields>Joined_Date__c</fields>
-        <relatedList>Temple_Membership__c.Temple__c</relatedList>
+        <fields>FULL_NAME</fields>
+        <fields>CONTACT.EMAIL</fields>
+        <fields>CONTACT.PHONE1</fields>
+        <fields>CONTACT.PHONE3</fields>
+        <relatedList>RelatedContactList</relatedList>
     </relatedLists>
     <relatedLists>
         <fields>NAME</fields>

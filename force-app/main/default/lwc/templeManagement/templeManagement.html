@@ -4,8 +4,9 @@
             <div slot="actions">
                 <template if:true={canManageTemples}>
                     <lightning-button
-                        label="Link Relationship"
-                        onclick={openRelModal}
+                        label="Provision Employee"
+                        icon-name="utility:adduser"
+                        onclick={openProvisionModal}
                         class="slds-var-m-right_x-small"
                     ></lightning-button>
                     <lightning-button
@@ -75,20 +76,6 @@
                                 hide-checkbox-column="true"
                                 onrowaction={handleOrgRowAction}
                             ></lightning-datatable>
-                        </lightning-tab>
-                        <lightning-tab label="Organization Relationships">
-                            <template if:true={hasRelationships}>
-                                <lightning-datatable
-                                    key-field="Id"
-                                    data={relationshipRows}
-                                    columns={relColumns}
-                                    column-widths-mode="auto"
-                                    hide-checkbox-column="true"
-                                ></lightning-datatable>
-                            </template>
-                            <template if:false={hasRelationships}>
-                                <p class="slds-text-color_weak slds-var-p-vertical_medium">No Organization-Institution relationship records found.</p>
-                            </template>
                         </lightning-tab>
                     </lightning-tabset>
                 </template>
@@ -207,23 +194,21 @@
             </section>
             <div class="slds-backdrop slds-backdrop_open"></div>
         </template>
-        <!-- Link Organization Relationship Modal -->
-        <template if:true={showRelModal}>
+        <!-- Provision Employee Modal -->
+        <template if:true={showProvisionModal}>
             <section role="dialog" tabindex="-1" aria-modal="true" class="slds-modal slds-fade-in-open">
                 <div class="slds-modal__container">
                     <header class="slds-modal__header">
-                        <h2 class="slds-modal__title">Link Managing Organization &amp; Institution</h2>
+                        <h2 class="slds-modal__title">Provision Temple Employee &amp; Sync Shares</h2>
                     </header>
                     <div class="slds-modal__content slds-var-p-around_medium">
-                        <lightning-combobox label="Managing Organization" required value={newRel.organizationId} options={peethamOptions} data-field="organizationId" onchange={handleRelFieldChange} class="slds-var-m-bottom_small"></lightning-combobox>
-                        <lightning-combobox label="Institution / Temple" required value={newRel.institutionId} options={templeSelectOptions} data-field="institutionId" onchange={handleRelFieldChange} class="slds-var-m-bottom_small"></lightning-combobox>
-                        <lightning-combobox label="Relationship Type" required value={newRel.relationshipType} options={relJunctionOptions} data-field="relationshipType" onchange={handleRelFieldChange} class="slds-var-m-bottom_small"></lightning-combobox>
-                        <lightning-combobox label="Verification Status" required value={newRel.verificationStatus} options={verificationOptions} data-field="verificationStatus" onchange={handleRelFieldChange} class="slds-var-m-bottom_small"></lightning-combobox>
-                        <lightning-input type="url" label="Evidence Source URL" value={newRel.sourceUrl} data-field="sourceUrl" onchange={handleRelFieldChange}></lightning-input>
+                        <lightning-combobox label="Temple" required value={provisionForm.templeId} options={templeSelectOptions} data-field="templeId" onchange={handleProvisionFieldChange} class="slds-var-m-bottom_small"></lightning-combobox>
+                        <lightning-combobox label="Internal User" required value={provisionForm.userId} options={employeeUserOptions} data-field="userId" onchange={handleProvisionFieldChange} class="slds-var-m-bottom_small"></lightning-combobox>
+                        <lightning-checkbox-group label="Temple Permission Sets" required options={permissionSetOptions} value={provisionForm.permissionSetNames} data-field="permissionSetNames" onchange={handleProvisionFieldChange}></lightning-checkbox-group>
                     </div>
                     <footer class="slds-modal__footer">
                         <lightning-button label="Cancel" onclick={closeModals} class="slds-var-m-right_small"></lightning-button>
-                        <lightning-button label="Link Relationship" variant="brand" onclick={handleCreateRel} disabled={isSaving}></lightning-button>
+                        <lightning-button label="Assign &amp; Sync Access" variant="brand" onclick={handleProvisionEmployee} disabled={isSaving}></lightning-button>
                     </footer>
                 </div>
             </section>

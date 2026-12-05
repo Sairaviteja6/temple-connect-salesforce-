@@ -1,7 +1,7 @@
 /**
- * @description Centralized Devotee CRM service. Enforces single-Contact deduplication
- *              across multiple affiliated Temples via Temple_Membership__c, supports bulk CSV imports,
- *              and returns role/permission context for UI navigation.
+ * @description Temple-isolated Devotee CRM service. Maintains separate Contact profiles per Temple
+ *              (AccountId = TempleId) with database-enforced mobile uniqueness inside each temple
+ *              via Normalized_Mobile__c and Temple_Mobile_Key__c, without creating Temple_Membership__c.
  */
 public with sharing class DevoteeService {
     private static Id devoteeRecordTypeId;
@@ -30,8 +30,9 @@ public with sharing class DevoteeService {
         @AuraEnabled public Id contactId;
         @AuraEnabled public Id membershipId;
         @AuraEnabled public Boolean isExistingDevotee;
-        @AuraEnabled public Boolean isNewMembership;
+        @AuraEnabled public Boolean isNewMembership = false;
         @AuraEnabled public String devoteeName;
+        @AuraEnabled public String templeMobileKey;
     }
 
     public class ImportSummary {
@@ -46,10 +47,17 @@ public with sharing class DevoteeService {
 
     public class DevoteeProfile {
         @AuraEnabled public Contact contact;
-        @AuraEnabled public List<Temple_Membership__c> memberships;
-        @AuraEnabled public List<Donation__c> donations;
-        @AuraEnabled public List<Seva_Booking__c> sevaBookings;
-        @AuraEnabled public List<Event_Registration__c> eventRegistrations;
+        @AuraEnabled public List<Temple_Membership__c> memberships = new List<Temple_Membership__c>();
+        @AuraEnabled public List<Donation__c> donations = new List<Donation__c>();
+        @AuraEnabled public List<Seva_Booking__c> sevaBookings = new List<Seva_Booking__c>();
+        @AuraEnabled public List<Event_Registration__c> eventRegistrations = new List<Event_Registration__c>();
+    }
+
+    public class MobileLookupResult {
+        @AuraEnabled public Boolean found = false;
+        @AuraEnabled public Contact contact;
+        @AuraEnabled public List<Donation__c> donations = new List<Donation__c>();
+        @AuraEnabled public List<Seva_Booking__c> sevaBookings = new List<Seva_Booking__c>();
     }
 
     public class UserContext {
@@ -76,8 +84,26 @@ public with sharing class DevoteeService {
     }
 
     /**
-     * @description Returns current user identity and custom permission flags for navigation rendering.
+     * @description Normalizes Indian and general phone inputs to canonical 10-digit mobile string
+     *              (e.g., +91 98765-43210 or 09876543210 -> 9876543210).
      */
+    public static String normalizeMobileDigits(String rawPhone) {
+        if (String.isBlank(rawPhone)) {
+            return null;
+        }
+        String digits = rawPhone.replaceAll('[^0-9]', '');
+        if (String.isBlank(digits)) {
+            return null;
+        }
+        if (digits.length() == 12 && digits.startsWith('91')) {
+            return digits.substring(2);
+        }
+        if (digits.length() == 11 && digits.startsWith('0')) {
+            return digits.substring(1);
+        }
+        return digits;
+    }
+
     @AuraEnabled(cacheable=true)
     public static UserContext getCurrentUserContext() {
         User u = [
@@ -102,8 +128,64 @@ public with sharing class DevoteeService {
     }
 
     /**
-     * @description Registers a devotee at a Temple or links an existing centralized Contact
-     *              to the Temple without creating duplicate Contact records.
+     * @description Employee search-first flow: searches for an existing Devotee within the
+     *              selected Temple by normalized mobile number and returns preserved Donation/Seva history.
+     */
+    @AuraEnabled
+    public static MobileLookupResult searchDevoteeByMobile(Id templeId, String mobileNumber) {
+        if (templeId == null || String.isBlank(mobileNumber)) {
+            throw new AuraHandledException('Temple and Mobile Number are required.');
+        }
+        verifyAccessibleTemple(templeId);
+
+        String norm = normalizeMobileDigits(mobileNumber);
+        if (String.isBlank(norm)) {
+            throw new AuraHandledException('Enter a valid Mobile Number.');
+        }
+        Set<String> candidates = collectPhoneCandidates(mobileNumber, null);
+
+        List<Contact> matches = [
+            SELECT Id, Name, FirstName, LastName, Email, Phone, MobilePhone,
+                   Normalized_Mobile__c, Temple_Mobile_Key__c, Devotee_Code__c,
+                   AccountId, Account.Name, Primary_Temple__c, Primary_Temple__r.Name,
+                   Gotra__c, Nakshatra__c, Rashi__c, Preferred_Language__c,
+                   Communication_Consent__c, Registration_Source__c
+            FROM Contact
+            WHERE RecordTypeId = :getDevoteeRecordTypeId()
+              AND AccountId = :templeId
+              AND (Normalized_Mobile__c = :norm OR MobilePhone IN :candidates OR Phone IN :candidates)
+            WITH USER_MODE
+            LIMIT 1
+        ];
+
+        MobileLookupResult res = new MobileLookupResult();
+        if (matches.isEmpty()) {
+            return res;
+        }
+        res.found = true;
+        res.contact = matches[0];
+        res.donations = [
+            SELECT Id, Name, Temple__c, Temple__r.Name, Donation_Date__c, Amount__c, Payment_Mode__c, Donation_Purpose__c, Status__c
+            FROM Donation__c
+            WHERE Devotee__c = :matches[0].Id AND Temple__c = :templeId
+            WITH USER_MODE
+            ORDER BY Donation_Date__c DESC
+            LIMIT 25
+        ];
+        res.sevaBookings = [
+            SELECT Id, Name, Temple__c, Temple__r.Name, Seva__c, Seva__r.Name, Booking_Date__c, Slot_Time__c, Total_Amount__c, Status__c
+            FROM Seva_Booking__c
+            WHERE Devotee__c = :matches[0].Id AND Temple__c = :templeId
+            WITH USER_MODE
+            ORDER BY Booking_Date__c DESC
+            LIMIT 25
+        ];
+        return res;
+    }
+
+    /**
+     * @description Registers a temple-specific Devotee Contact (AccountId = templeId) or returns
+     *              the existing Contact inside that same Temple without cross-temple sharing.
      */
     @AuraEnabled
     public static RegistrationResult registerOrLinkDevotee(DevoteeInput input) {
@@ -113,18 +195,19 @@ public with sharing class DevoteeService {
         if (input == null || String.isBlank(input.lastName) || input.templeId == null) {
             throw new AuraHandledException('Devotee Last Name and Temple are required.');
         }
-        if (String.isBlank(input.email) && String.isBlank(input.phone) && String.isBlank(input.mobilePhone)) {
-            throw new AuraHandledException('Provide at least an Email or Phone number to prevent duplicate devotee profiles.');
+        String rawMobile = !String.isBlank(input.mobilePhone) ? input.mobilePhone : input.phone;
+        if (String.isBlank(rawMobile)) {
+            throw new AuraHandledException('Mobile Number is required for temple devotee registration.');
         }
 
         Account targetTemple = verifyAccessibleTemple(input.templeId);
-        DeduplicationHelper helper = new DeduplicationHelper();
-        return helper.upsertDevoteeAndMembership(input, targetTemple);
+        TempleSharingService.assertTempleAccess(targetTemple.Id);
+        return upsertTempleDevotee(input, targetTemple);
     }
 
     /**
-     * @description Bulk-safe import of devotee rows (e.g., parsed from Excel/CSV) for a target Temple.
-     *              Deduplicates against existing Contacts and within the import batch itself.
+     * @description Bulk-safe import of devotee rows scoped to a single target Temple.
+     *              Deduplicates within that Temple only using Normalized_Mobile__c.
      */
     @AuraEnabled
     public static ImportSummary importDevoteesCsv(Id templeId, List<DevoteeInput> rows) {
@@ -139,32 +222,33 @@ public with sharing class DevoteeService {
         }
 
         Account targetTemple = verifyAccessibleTemple(templeId);
-        DeduplicationHelper helper = new DeduplicationHelper();
-        return helper.bulkImportDevotees(targetTemple, rows);
+        TempleSharingService.assertTempleAccess(targetTemple.Id);
+        return bulkImportTempleDevotees(targetTemple, rows);
     }
 
     /**
-     * @description Searches accessible Devotees for the current user, optionally scoped to a Temple.
+     * @description Searches accessible Devotees strictly within the selected Temple (AccountId)
+     *              or across temples accessible to the logged-in user via ContactShare.
      */
     @AuraEnabled(cacheable=true)
     public static List<Contact> searchDevotees(String searchTerm, Id templeId) {
         String term = String.isBlank(searchTerm) ? '%' : '%' + String.escapeSingleQuotes(searchTerm.trim()) + '%';
+        String normDigits = normalizeMobileDigits(searchTerm);
+        String normTerm = !String.isBlank(normDigits) ? '%' + normDigits + '%' : term;
 
         if (templeId != null) {
             return [
                 SELECT Id, Name, FirstName, LastName, Email, Phone, MobilePhone,
-                       Devotee_Code__c, Gotra__c, Nakshatra__c, Rashi__c,
-                       Preferred_Language__c, Communication_Consent__c, Email_Opt_In__c,
-                       SMS_WhatsApp_Opt_In__c, Registration_Source__c, Primary_Temple__c,
+                       Normalized_Mobile__c, Temple_Mobile_Key__c, Devotee_Code__c,
+                       Gotra__c, Nakshatra__c, Rashi__c, Preferred_Language__c,
+                       Communication_Consent__c, Email_Opt_In__c, SMS_WhatsApp_Opt_In__c,
+                       Registration_Source__c, AccountId, Account.Name, Primary_Temple__c,
                        Primary_Temple__r.Name, MailingCity, MailingState
                 FROM Contact
                 WHERE RecordTypeId = :getDevoteeRecordTypeId()
-                  AND Id IN (
-                      SELECT Devotee__c
-                      FROM Temple_Membership__c
-                      WHERE Temple__c = :templeId AND Membership_Status__c = 'Active'
-                  )
-                  AND (Name LIKE :term OR Email LIKE :term OR Phone LIKE :term OR MobilePhone LIKE :term OR Devotee_Code__c LIKE :term)
+                  AND AccountId = :templeId
+                  AND (Name LIKE :term OR Email LIKE :term OR Phone LIKE :term OR MobilePhone LIKE :term
+                       OR Normalized_Mobile__c LIKE :normTerm OR Devotee_Code__c LIKE :term)
                 WITH USER_MODE
                 ORDER BY Name ASC
                 LIMIT 100
@@ -173,13 +257,15 @@ public with sharing class DevoteeService {
 
         return [
             SELECT Id, Name, FirstName, LastName, Email, Phone, MobilePhone,
-                   Devotee_Code__c, Gotra__c, Nakshatra__c, Rashi__c,
-                   Preferred_Language__c, Communication_Consent__c, Email_Opt_In__c,
-                   SMS_WhatsApp_Opt_In__c, Registration_Source__c, Primary_Temple__c,
+                   Normalized_Mobile__c, Temple_Mobile_Key__c, Devotee_Code__c,
+                   Gotra__c, Nakshatra__c, Rashi__c, Preferred_Language__c,
+                   Communication_Consent__c, Email_Opt_In__c, SMS_WhatsApp_Opt_In__c,
+                   Registration_Source__c, AccountId, Account.Name, Primary_Temple__c,
                    Primary_Temple__r.Name, MailingCity, MailingState
             FROM Contact
             WHERE RecordTypeId = :getDevoteeRecordTypeId()
-              AND (Name LIKE :term OR Email LIKE :term OR Phone LIKE :term OR MobilePhone LIKE :term OR Devotee_Code__c LIKE :term)
+              AND (Name LIKE :term OR Email LIKE :term OR Phone LIKE :term OR MobilePhone LIKE :term
+                   OR Normalized_Mobile__c LIKE :normTerm OR Devotee_Code__c LIKE :term)
             WITH USER_MODE
             ORDER BY Name ASC
             LIMIT 100
@@ -187,7 +273,7 @@ public with sharing class DevoteeService {
     }
 
     /**
-     * @description Retrieves full centralized profile and connected Temple Memberships for a Devotee.
+     * @description Retrieves temple-scoped Devotee profile and direct Donation/Seva history.
      */
     @AuraEnabled(cacheable=true)
     public static DevoteeProfile getDevoteeProfile(Id contactId) {
@@ -197,10 +283,12 @@ public with sharing class DevoteeService {
 
         List<Contact> contacts = [
             SELECT Id, Name, FirstName, LastName, Email, Phone, MobilePhone,
-                   Devotee_Code__c, Gotra__c, Nakshatra__c, Rashi__c, Family_Details__c,
+                   Normalized_Mobile__c, Temple_Mobile_Key__c, Devotee_Code__c,
+                   Gotra__c, Nakshatra__c, Rashi__c, Family_Details__c,
                    Preferred_Language__c, Communication_Consent__c, Email_Opt_In__c,
                    SMS_WhatsApp_Opt_In__c, Consent_Captured_Date__c, Registration_Source__c,
-                   Primary_Temple__c, Primary_Temple__r.Name, MailingStreet, MailingCity, MailingState, MailingPostalCode
+                   AccountId, Account.Name, Primary_Temple__c, Primary_Temple__r.Name,
+                   MailingStreet, MailingCity, MailingState, MailingPostalCode
             FROM Contact
             WHERE Id = :contactId AND RecordTypeId = :getDevoteeRecordTypeId()
             WITH USER_MODE
@@ -210,20 +298,13 @@ public with sharing class DevoteeService {
             throw new AuraHandledException('Devotee record not found or inaccessible.');
         }
 
+        Contact c = contacts[0];
         DevoteeProfile profile = new DevoteeProfile();
-        profile.contact = contacts[0];
-        profile.memberships = [
-            SELECT Id, Name, Temple__c, Temple__r.Name, Temple__r.Temple_Code__c,
-                   Membership_Status__c, Joined_Date__c, Last_Visit_Date__c, Communication_Consent__c
-            FROM Temple_Membership__c
-            WHERE Devotee__c = :contactId
-            WITH USER_MODE
-            ORDER BY Joined_Date__c DESC
-        ];
+        profile.contact = c;
         profile.donations = [
             SELECT Id, Name, Temple__r.Name, Donation_Date__c, Amount__c, Payment_Mode__c, Donation_Purpose__c, Status__c
             FROM Donation__c
-            WHERE Devotee__c = :contactId
+            WHERE Devotee__c = :contactId AND Temple__c = :c.AccountId
             WITH USER_MODE
             ORDER BY Donation_Date__c DESC
             LIMIT 25
@@ -231,17 +312,9 @@ public with sharing class DevoteeService {
         profile.sevaBookings = [
             SELECT Id, Name, Temple__r.Name, Seva__r.Name, Booking_Date__c, Slot_Time__c, Total_Amount__c, Status__c
             FROM Seva_Booking__c
-            WHERE Devotee__c = :contactId
+            WHERE Devotee__c = :contactId AND Temple__c = :c.AccountId
             WITH USER_MODE
             ORDER BY Booking_Date__c DESC
-            LIMIT 25
-        ];
-        profile.eventRegistrations = [
-            SELECT Id, Name, Temple__r.Name, Temple_Event__r.Name, Attendee_Count__c, Registration_Status__c
-            FROM Event_Registration__c
-            WHERE Devotee__c = :contactId
-            WITH USER_MODE
-            ORDER BY CreatedDate DESC
             LIMIT 25
         ];
         return profile;
@@ -249,372 +322,214 @@ public with sharing class DevoteeService {
 
     private static Account verifyAccessibleTemple(Id templeId) {
         List<Account> accessibleTemples = [
-            SELECT Id, ParentId
+            SELECT Id, ParentId, Temple_Code__c
             FROM Account
             WHERE Id = :templeId AND RecordType.DeveloperName = 'Temple'
             WITH USER_MODE
             LIMIT 1
         ];
-        if (accessibleTemples.isEmpty()) {
-            throw new AuraHandledException('Target Temple is invalid or inaccessible.');
+        if (accessibleTemples.isEmpty() || String.isBlank(accessibleTemples[0].Temple_Code__c)) {
+            throw new AuraHandledException('Target Temple is invalid, inaccessible, or missing a Temple Code.');
         }
         return accessibleTemples[0];
     }
 
-    /**
-     * @description Narrow internal helper that performs cross-temple duplicate lookup so a devotee
-     *              registered at Temple A is matched and linked at Temple B instead of duplicated.
-     */
-    private without sharing class DeduplicationHelper {
-        public RegistrationResult upsertDevoteeAndMembership(DevoteeInput input, Account targetTemple) {
-            String normalizedEmail = String.isBlank(input.email) ? null : input.email.trim().toLowerCase();
-            Set<String> phoneCandidates = collectPhoneCandidates(input.phone, input.mobilePhone);
+    private static RegistrationResult upsertTempleDevotee(DevoteeInput input, Account targetTemple) {
+        String rawMobile = !String.isBlank(input.mobilePhone) ? input.mobilePhone : input.phone;
+        String normMobile = normalizeMobileDigits(rawMobile);
+        if (String.isBlank(normMobile)) {
+            throw new AuraHandledException('A valid numeric Mobile Number is required.');
+        }
+        String compositeKey = targetTemple.Temple_Code__c.trim().toUpperCase() + '-' + normMobile;
+        String normalizedEmail = String.isBlank(input.email) ? null : input.email.trim().toLowerCase();
+        Set<String> phoneCandidates = collectPhoneCandidates(input.phone, input.mobilePhone);
 
-            Contact devotee = resolveConfidentContact(input, normalizedEmail, phoneCandidates);
-            Boolean isExisting = false;
-
-            if (devotee != null) {
-                isExisting = true;
-            } else {
-                devotee = buildNewContact(input, normalizedEmail, targetTemple);
-                insert devotee;
-            }
-
-            String membershipKey = String.valueOf(devotee.Id) + '_' + String.valueOf(targetTemple.Id);
-            List<Temple_Membership__c> existingMemberships = [
-                SELECT Id, Membership_Status__c
-                FROM Temple_Membership__c
-                WHERE Membership_Key__c = :membershipKey
+        Id rtId = getDevoteeRecordTypeId();
+        List<Contact> existingInTemple = new List<Contact>();
+        if (input.existingContactId != null) {
+            existingInTemple = [
+                SELECT Id, FirstName, LastName, Temple_Mobile_Key__c
+                FROM Contact
+                WHERE Id = :input.existingContactId AND AccountId = :targetTemple.Id AND RecordTypeId = :rtId
+                WITH USER_MODE
                 LIMIT 1
             ];
+        }
+        if (existingInTemple.isEmpty()) {
+            existingInTemple = [
+                SELECT Id, FirstName, LastName, Temple_Mobile_Key__c
+                FROM Contact
+                WHERE RecordTypeId = :rtId
+                  AND AccountId = :targetTemple.Id
+                  AND (Temple_Mobile_Key__c = :compositeKey
+                       OR Normalized_Mobile__c = :normMobile
+                       OR MobilePhone IN :phoneCandidates
+                       OR Phone IN :phoneCandidates)
+                WITH USER_MODE
+                LIMIT 1
+            ];
+        }
 
-            Temple_Membership__c membership;
-            Boolean isNewMembership = false;
-            if (existingMemberships.isEmpty()) {
-                membership = new Temple_Membership__c(
-                    Devotee__c = devotee.Id,
-                    Temple__c = targetTemple.Id,
-                    Membership_Key__c = membershipKey,
-                    Membership_Status__c = 'Active',
-                    Joined_Date__c = Date.today(),
-                    Last_Visit_Date__c = Date.today(),
-                    Communication_Consent__c = input.communicationConsent == true,
-                    Consent_Date__c = input.communicationConsent == true ? System.now() : null,
-                    Consent_Channel__c = String.isBlank(input.consentChannel) ? 'In-Person' : input.consentChannel,
-                    Membership_Source__c = String.isBlank(input.registrationSource) ? 'Admin Entry' : input.registrationSource
-                );
-                insert membership;
-                isNewMembership = true;
-            } else {
-                membership = existingMemberships[0];
-                if (membership.Membership_Status__c != 'Active') {
-                    membership.Membership_Status__c = 'Active';
-                }
-                membership.Last_Visit_Date__c = Date.today();
-                update membership;
-            }
-
-            RegistrationResult res = new RegistrationResult();
-            res.contactId = devotee.Id;
-            res.membershipId = membership.Id;
-            res.isExistingDevotee = isExisting;
-            res.isNewMembership = isNewMembership;
-            res.devoteeName = (String.isBlank(devotee.FirstName) ? '' : devotee.FirstName + ' ') + devotee.LastName;
+        RegistrationResult res = new RegistrationResult();
+        if (!existingInTemple.isEmpty()) {
+            Contact existing = existingInTemple[0];
+            res.contactId = existing.Id;
+            res.isExistingDevotee = true;
+            res.devoteeName = (String.isBlank(existing.FirstName) ? '' : existing.FirstName + ' ') + existing.LastName;
+            res.templeMobileKey = existing.Temple_Mobile_Key__c != null ? existing.Temple_Mobile_Key__c : compositeKey;
             return res;
         }
 
-        public ImportSummary bulkImportDevotees(Account targetTemple, List<DevoteeInput> rows) {
-            ImportSummary summary = new ImportSummary();
-            Set<String> allEmails = new Set<String>();
-            Set<String> allPhones = new Set<String>();
-            List<DevoteeInput> validRows = new List<DevoteeInput>();
-
-            Integer rowIndex = 0;
-            for (DevoteeInput row : rows) {
-                rowIndex++;
-                if (row == null || String.isBlank(row.lastName)
-                    || (String.isBlank(row.email) && String.isBlank(row.phone) && String.isBlank(row.mobilePhone))) {
-                    summary.failedRows++;
-                    summary.errorMessages.add('Row ' + rowIndex + ': Last Name and Email or Phone are required.');
-                    continue;
+        Contact newCon = buildNewContact(input, normalizedEmail, rawMobile, normMobile, compositeKey, targetTemple);
+        SObjectAccessDecision dec = Security.stripInaccessible(AccessType.CREATABLE, new List<Contact>{ newCon });
+        Database.DMLOptions allowDupOpts = new Database.DMLOptions();
+        allowDupOpts.DuplicateRuleHeader.allowSave = true;
+        try {
+            Database.SaveResult[] insRes = Database.insert(dec.getRecords(), allowDupOpts);
+            if (!insRes[0].isSuccess()) {
+                String msg = insRes[0].getErrors()[0].getMessage();
+                if (msg != null && msg.containsIgnoreCase('DUPLICATE')) {
+                    throw new AuraHandledException('A devotee with this mobile number already exists in this Temple.');
                 }
-                if (!String.isBlank(row.email)) {
-                    allEmails.add(row.email.trim().toLowerCase());
-                }
-                allPhones.addAll(collectPhoneCandidates(row.phone, row.mobilePhone));
-                validRows.add(row);
+                throw new AuraHandledException(msg);
             }
-
-            Map<String, Contact> byEmail = new Map<String, Contact>();
-            Map<String, Contact> byPhone = new Map<String, Contact>();
-            Id rtId = getDevoteeRecordTypeId();
-
-            if (!allEmails.isEmpty() || !allPhones.isEmpty()) {
-                for (Contact c : [
-                    SELECT Id, FirstName, LastName, Email, Phone, MobilePhone
-                    FROM Contact
-                    WHERE RecordTypeId = :rtId
-                      AND (Email IN :allEmails OR Phone IN :allPhones OR MobilePhone IN :allPhones)
-                ]) {
-                    if (!String.isBlank(c.Email)) {
-                        byEmail.put(c.Email.trim().toLowerCase(), c);
-                    }
-                    if (!String.isBlank(c.Phone)) {
-                        byPhone.put(normalizePhone(c.Phone), c);
-                        byPhone.put(c.Phone.trim(), c);
-                    }
-                    if (!String.isBlank(c.MobilePhone)) {
-                        byPhone.put(normalizePhone(c.MobilePhone), c);
-                        byPhone.put(c.MobilePhone.trim(), c);
-                    }
-                }
+        } catch (DmlException ex) {
+            if (ex.getMessage() != null && ex.getMessage().containsIgnoreCase('DUPLICATE')) {
+                throw new AuraHandledException('A devotee with this mobile number already exists in this Temple.');
             }
-
-            List<Contact> contactsToInsert = new List<Contact>();
-            Map<String, Contact> pendingByKey = new Map<String, Contact>();
-            List<DevoteeInput> rowsNeedingNewContact = new List<DevoteeInput>();
-            List<Contact> matchedContactsForRows = new List<Contact>();
-
-            for (DevoteeInput row : validRows) {
-                summary.totalProcessed++;
-                String emailKey = String.isBlank(row.email) ? null : row.email.trim().toLowerCase();
-                String phoneKey = normalizePhone(row.phone);
-                String mobileKey = normalizePhone(row.mobilePhone);
-
-                Contact matched = null;
-                if (emailKey != null && byEmail.containsKey(emailKey)) {
-                    matched = byEmail.get(emailKey);
-                } else if (phoneKey != null && byPhone.containsKey(phoneKey)) {
-                    matched = byPhone.get(phoneKey);
-                } else if (mobileKey != null && byPhone.containsKey(mobileKey)) {
-                    matched = byPhone.get(mobileKey);
-                } else if (emailKey != null && pendingByKey.containsKey('E:' + emailKey)) {
-                    matched = pendingByKey.get('E:' + emailKey);
-                } else if (phoneKey != null && pendingByKey.containsKey('P:' + phoneKey)) {
-                    matched = pendingByKey.get('P:' + phoneKey);
-                } else if (mobileKey != null && pendingByKey.containsKey('P:' + mobileKey)) {
-                    matched = pendingByKey.get('P:' + mobileKey);
-                }
-
-                if (matched != null) {
-                    summary.linkedExistingContacts++;
-                    matchedContactsForRows.add(matched);
-                } else {
-                    Contact newCon = buildNewContact(row, emailKey, targetTemple);
-                    if (String.isBlank(row.registrationSource)) {
-                        newCon.Registration_Source__c = 'Excel Import';
-                    }
-                    contactsToInsert.add(newCon);
-                    rowsNeedingNewContact.add(row);
-                    matchedContactsForRows.add(newCon);
-                    if (emailKey != null) {
-                        pendingByKey.put('E:' + emailKey, newCon);
-                    }
-                    if (phoneKey != null) {
-                        pendingByKey.put('P:' + phoneKey, newCon);
-                    }
-                    if (mobileKey != null) {
-                        pendingByKey.put('P:' + mobileKey, newCon);
-                    }
-                }
-            }
-
-            if (!contactsToInsert.isEmpty()) {
-                Database.SaveResult[] contactResults = Database.insert(contactsToInsert, false);
-                for (Integer i = 0; i < contactResults.size(); i++) {
-                    if (contactResults[i].isSuccess()) {
-                        summary.createdContacts++;
-                    } else {
-                        summary.failedRows++;
-                        summary.errorMessages.add(contactResults[i].getErrors()[0].getMessage());
-                    }
-                }
-            }
-
-            Set<Id> allContactIds = new Set<Id>();
-            for (Contact c : matchedContactsForRows) {
-                if (c.Id != null) {
-                    allContactIds.add(c.Id);
-                }
-            }
-
-            Map<String, Temple_Membership__c> existingMembershipByKey = new Map<String, Temple_Membership__c>();
-            if (!allContactIds.isEmpty()) {
-                for (Temple_Membership__c tm : [
-                    SELECT Id, Membership_Key__c, Membership_Status__c
-                    FROM Temple_Membership__c
-                    WHERE Devotee__c IN :allContactIds AND Temple__c = :targetTemple.Id
-                ]) {
-                    existingMembershipByKey.put(tm.Membership_Key__c, tm);
-                }
-            }
-
-            Map<String, Temple_Membership__c> toInsertByKey = new Map<String, Temple_Membership__c>();
-            List<Temple_Membership__c> toUpdate = new List<Temple_Membership__c>();
-            Set<Id> updatedMembershipIds = new Set<Id>();
-
-            for (Integer i = 0; i < validRows.size(); i++) {
-                Contact c = matchedContactsForRows[i];
-                if (c.Id == null) {
-                    continue;
-                }
-                String key = String.valueOf(c.Id) + '_' + String.valueOf(targetTemple.Id);
-                if (existingMembershipByKey.containsKey(key)) {
-                    Temple_Membership__c existingTm = existingMembershipByKey.get(key);
-                    if (!updatedMembershipIds.contains(existingTm.Id)) {
-                        existingTm.Last_Visit_Date__c = Date.today();
-                        if (existingTm.Membership_Status__c != 'Active') {
-                            existingTm.Membership_Status__c = 'Active';
-                        }
-                        toUpdate.add(existingTm);
-                        updatedMembershipIds.add(existingTm.Id);
-                        summary.existingMemberships++;
-                    }
-                } else if (!toInsertByKey.containsKey(key)) {
-                    DevoteeInput row = validRows[i];
-                    toInsertByKey.put(key, new Temple_Membership__c(
-                        Devotee__c = c.Id,
-                        Temple__c = targetTemple.Id,
-                        Membership_Key__c = key,
-                        Membership_Status__c = 'Active',
-                        Joined_Date__c = Date.today(),
-                        Last_Visit_Date__c = Date.today(),
-                        Communication_Consent__c = row.communicationConsent == true,
-                        Consent_Date__c = row.communicationConsent == true ? System.now() : null,
-                        Consent_Channel__c = String.isBlank(row.consentChannel) ? 'CSV Import' : row.consentChannel,
-                        Membership_Source__c = String.isBlank(row.registrationSource) ? 'Excel Import' : row.registrationSource
-                    ));
-                }
-            }
-
-            if (!toInsertByKey.isEmpty()) {
-                Database.SaveResult[] tmResults = Database.insert(toInsertByKey.values(), false);
-                for (Database.SaveResult sr : tmResults) {
-                    if (sr.isSuccess()) {
-                        summary.newMemberships++;
-                    } else {
-                        summary.failedRows++;
-                        summary.errorMessages.add(sr.getErrors()[0].getMessage());
-                    }
-                }
-            }
-            if (!toUpdate.isEmpty()) {
-                Database.update(toUpdate, false);
-            }
-
-            return summary;
+            throw new AuraHandledException(ex.getDmlMessage(0));
         }
 
-        private Contact buildNewContact(DevoteeInput input, String normalizedEmail, Account targetTemple) {
-            return new Contact(
-                RecordTypeId = getDevoteeRecordTypeId(),
-                AccountId = targetTemple.ParentId != null ? targetTemple.ParentId : targetTemple.Id,
-                Primary_Temple__c = targetTemple.Id,
-                FirstName = String.isBlank(input.firstName) ? null : input.firstName.trim(),
-                LastName = input.lastName.trim(),
-                Email = normalizedEmail,
-                Phone = String.isBlank(input.phone) ? null : input.phone.trim(),
-                MobilePhone = String.isBlank(input.mobilePhone) ? null : input.mobilePhone.trim(),
-                Gotra__c = input.gotra,
-                Nakshatra__c = input.nakshatra,
-                Rashi__c = input.rashi,
-                Preferred_Language__c = String.isBlank(input.preferredLanguage) ? 'English' : input.preferredLanguage,
-                Registration_Source__c = String.isBlank(input.registrationSource) ? 'Admin Entry' : input.registrationSource,
-                Communication_Consent__c = input.communicationConsent == true,
-                Email_Opt_In__c = input.communicationConsent == true && input.emailOptIn == true,
-                SMS_WhatsApp_Opt_In__c = input.communicationConsent == true && input.smsWhatsAppOptIn == true,
-                Consent_Captured_Date__c = input.communicationConsent == true ? System.now() : null,
-                Family_Details__c = input.familyDetails
+        Contact created = (Contact) dec.getRecords()[0];
+        res.contactId = created.Id;
+        res.isExistingDevotee = false;
+        res.devoteeName = (String.isBlank(newCon.FirstName) ? '' : newCon.FirstName + ' ') + newCon.LastName;
+        res.templeMobileKey = compositeKey;
+        return res;
+    }
+
+    private static ImportSummary bulkImportTempleDevotees(Account targetTemple, List<DevoteeInput> rows) {
+        ImportSummary summary = new ImportSummary();
+        Set<String> normMobiles = new Set<String>();
+        List<DevoteeInput> validRows = new List<DevoteeInput>();
+        String templePrefix = targetTemple.Temple_Code__c.trim().toUpperCase();
+
+        Integer rowIndex = 0;
+        for (DevoteeInput row : rows) {
+            rowIndex++;
+            String rawMobile = row != null ? (!String.isBlank(row.mobilePhone) ? row.mobilePhone : row.phone) : null;
+            String normMobile = normalizeMobileDigits(rawMobile);
+            if (row == null || String.isBlank(row.lastName) || String.isBlank(normMobile)) {
+                summary.failedRows++;
+                summary.errorMessages.add('Row ' + rowIndex + ': Last Name and valid Mobile Number are required.');
+                continue;
+            }
+            normMobiles.add(normMobile);
+            validRows.add(row);
+        }
+
+        Id rtId = getDevoteeRecordTypeId();
+        Map<String, Contact> byTempleMobile = new Map<String, Contact>();
+        if (!normMobiles.isEmpty()) {
+            for (Contact c : [
+                SELECT Id, Normalized_Mobile__c
+                FROM Contact
+                WHERE RecordTypeId = :rtId
+                  AND AccountId = :targetTemple.Id
+                  AND Normalized_Mobile__c IN :normMobiles
+                WITH USER_MODE
+            ]) {
+                byTempleMobile.put(c.Normalized_Mobile__c, c);
+            }
+        }
+
+        List<Contact> toInsert = new List<Contact>();
+        Set<String> pendingMobiles = new Set<String>();
+        for (DevoteeInput row : validRows) {
+            summary.totalProcessed++;
+            String rawMobile = !String.isBlank(row.mobilePhone) ? row.mobilePhone : row.phone;
+            String normMobile = normalizeMobileDigits(rawMobile);
+
+            if (byTempleMobile.containsKey(normMobile) || pendingMobiles.contains(normMobile)) {
+                summary.linkedExistingContacts++;
+                continue;
+            }
+            pendingMobiles.add(normMobile);
+            String emailKey = String.isBlank(row.email) ? null : row.email.trim().toLowerCase();
+            Contact newCon = buildNewContact(
+                row, emailKey, rawMobile, normMobile, templePrefix + '-' + normMobile, targetTemple
             );
+            if (String.isBlank(row.registrationSource)) {
+                newCon.Registration_Source__c = 'Excel Import';
+            }
+            toInsert.add(newCon);
         }
 
-        private Set<String> collectPhoneCandidates(String phone, String mobilePhone) {
-            Set<String> candidates = new Set<String>();
-            for (String raw : new List<String>{ phone, mobilePhone }) {
-                if (!String.isBlank(raw)) {
-                    String norm = normalizePhone(raw);
-                    if (norm != null) {
-                        candidates.add(norm);
-                        if (norm.startsWith('+91') && norm.length() == 13) {
-                            candidates.add(norm.substring(3));
-                        }
+        if (!toInsert.isEmpty()) {
+            SObjectAccessDecision dec = Security.stripInaccessible(AccessType.CREATABLE, toInsert);
+            Database.DMLOptions allowDupOpts = new Database.DMLOptions();
+            allowDupOpts.DuplicateRuleHeader.allowSave = true;
+            allowDupOpts.optAllOrNone = false;
+            Database.SaveResult[] results = Database.insert(dec.getRecords(), allowDupOpts);
+            for (Database.SaveResult sr : results) {
+                if (sr.isSuccess()) {
+                    summary.createdContacts++;
+                } else {
+                    summary.failedRows++;
+                    summary.errorMessages.add(sr.getErrors()[0].getMessage());
+                }
+            }
+        }
+        return summary;
+    }
+
+    private static Contact buildNewContact(
+        DevoteeInput input,
+        String normalizedEmail,
+        String rawMobile,
+        String normMobile,
+        String compositeKey,
+        Account targetTemple
+    ) {
+        return new Contact(
+            RecordTypeId = getDevoteeRecordTypeId(),
+            AccountId = targetTemple.Id,
+            Primary_Temple__c = targetTemple.Id,
+            FirstName = String.isBlank(input.firstName) ? null : input.firstName.trim(),
+            LastName = input.lastName.trim(),
+            Email = normalizedEmail,
+            Phone = String.isBlank(input.phone) ? rawMobile.trim() : input.phone.trim(),
+            MobilePhone = rawMobile.trim(),
+            Normalized_Mobile__c = normMobile,
+            Temple_Mobile_Key__c = compositeKey,
+            Gotra__c = input.gotra,
+            Nakshatra__c = input.nakshatra,
+            Rashi__c = input.rashi,
+            Preferred_Language__c = String.isBlank(input.preferredLanguage) ? 'English' : input.preferredLanguage,
+            Registration_Source__c = String.isBlank(input.registrationSource) ? 'Admin Entry' : input.registrationSource,
+            Communication_Consent__c = input.communicationConsent == true,
+            Email_Opt_In__c = input.communicationConsent == true && input.emailOptIn == true,
+            SMS_WhatsApp_Opt_In__c = input.communicationConsent == true && input.smsWhatsAppOptIn == true,
+            Consent_Captured_Date__c = input.communicationConsent == true ? System.now() : null,
+            Family_Details__c = input.familyDetails
+        );
+    }
+
+    private static Set<String> collectPhoneCandidates(String phone, String mobilePhone) {
+        Set<String> candidates = new Set<String>();
+        for (String raw : new List<String>{ phone, mobilePhone }) {
+            if (!String.isBlank(raw)) {
+                String norm = normalizeMobileDigits(raw);
+                if (!String.isBlank(norm)) {
+                    candidates.add(norm);
+                    if (norm.length() == 10) {
+                        candidates.add('+91' + norm);
+                        candidates.add('0' + norm);
                     }
-                    candidates.add(raw.trim());
                 }
+                candidates.add(raw.trim());
             }
-            return candidates;
         }
-
-        private Contact resolveConfidentContact(DevoteeInput input, String email, Set<String> phoneCandidates) {
-            Id rtId = getDevoteeRecordTypeId();
-            if (input.existingContactId != null) {
-                List<Contact> explicitMatch = [
-                    SELECT Id, FirstName, LastName, Email, Phone, MobilePhone
-                    FROM Contact
-                    WHERE Id = :input.existingContactId AND RecordTypeId = :rtId
-                    LIMIT 1
-                ];
-                if (!explicitMatch.isEmpty()) {
-                    return explicitMatch[0];
-                }
-            }
-            if (!String.isBlank(email)) {
-                List<Contact> emailMatches = [
-                    SELECT Id, FirstName, LastName, Email, Phone, MobilePhone
-                    FROM Contact
-                    WHERE RecordTypeId = :rtId AND Email = :email
-                    LIMIT 2
-                ];
-                if (emailMatches.size() == 1) {
-                    return emailMatches[0];
-                }
-                if (emailMatches.size() > 1) {
-                    throw new AuraHandledException('Ambiguous email match: multiple devotee profiles share this email. Administrator review required.');
-                }
-            }
-            if (!phoneCandidates.isEmpty()) {
-                List<Contact> phoneMatches = [
-                    SELECT Id, FirstName, LastName, Email, Phone, MobilePhone
-                    FROM Contact
-                    WHERE RecordTypeId = :rtId
-                      AND (Phone IN :phoneCandidates OR MobilePhone IN :phoneCandidates)
-                    LIMIT 5
-                ];
-                if (phoneMatches.size() > 1) {
-                    throw new AuraHandledException('Ambiguous phone match: multiple devotee profiles share this phone number. Provide a unique Email or confirm the existing devotee.');
-                }
-                if (phoneMatches.size() == 1) {
-                    Contact candidate = phoneMatches[0];
-                    Boolean nameMatches = candidate.LastName != null
-                        && input.lastName != null
-                        && candidate.LastName.trim().equalsIgnoreCase(input.lastName.trim());
-                    if (!nameMatches) {
-                        throw new AuraHandledException(
-                            'Possible shared family phone with ' + candidate.FirstName + ' ' + candidate.LastName +
-                            '. Provide a unique Email to register a separate devotee or select the existing profile.'
-                        );
-                    }
-                    return candidate;
-                }
-            }
-            return null;
-        }
-
-        private String normalizePhone(String rawPhone) {
-            if (String.isBlank(rawPhone)) {
-                return null;
-            }
-            String digits = rawPhone.replaceAll('[^0-9]', '');
-            if (String.isBlank(digits)) {
-                return null;
-            }
-            if (digits.length() == 10) {
-                return '+91' + digits;
-            }
-            if (digits.length() == 12 && digits.startsWith('91')) {
-                return '+' + digits;
-            }
-            return rawPhone.trim().startsWith('+') ? '+' + digits : digits;
-        }
+        return candidates;
     }
 }

@@ -7,10 +7,11 @@ const COLUMNS = [
     { label: 'Code', fieldName: 'templeCode' },
     { label: 'Temple / Branch', fieldName: 'templeName' },
     { label: 'Parent Organization', fieldName: 'parentOrgName' },
-    { label: 'Relationship', fieldName: 'relationshipType' },
     { label: 'Donations', fieldName: 'donations', type: 'currency', typeAttributes: { currencyCode: 'INR' } },
+    { label: 'Seva Fees', fieldName: 'sevaRevenue', type: 'currency', typeAttributes: { currencyCode: 'INR' } },
+    { label: 'Prasadam Sales', fieldName: 'prasadamSales', type: 'currency', typeAttributes: { currencyCode: 'INR' } },
     { label: 'Expenses', fieldName: 'expenses', type: 'currency', typeAttributes: { currencyCode: 'INR' } },
-    { label: 'Devotees', fieldName: 'devotees', type: 'number' },
+    { label: 'Net Surplus', fieldName: 'netBalance', type: 'currency', typeAttributes: { currencyCode: 'INR' } },
     {
         type: 'button',
         typeAttributes: { label: 'Open', name: 'view_record', variant: 'base' }
@@ -78,6 +79,10 @@ export default class PeethamDashboard extends NavigationMixin(LightningElement) 
 
     get orgCount() {
         return this.dashboard?.peethams?.length || 0;
+    }
+
+    get totalSevaAndPrasadamRevenue() {
+        return Number(this.analytics?.totalSevaRevenue || 0) + Number(this.analytics?.totalPrasadamSales || 0);
     }
 
     get organizationOptions() {
@@ -157,11 +162,8 @@ export default class PeethamDashboard extends NavigationMixin(LightningElement) 
     goToTemples() {
         this.navigateTab('TC_Temple_Management');
     }
-    goToDevotees() {
-        this.navigateTab('TC_Devotee_CRM');
-    }
-    goToDonations() {
-        this.navigateTab('TC_Donation_Management');
+    goToAnalytics() {
+        this.navigateTab('TC_Analytics_Dashboard');
     }
 
     navigateTab(apiName) {

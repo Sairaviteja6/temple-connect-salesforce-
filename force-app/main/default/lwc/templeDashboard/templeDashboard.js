@@ -1,11 +1,8 @@
 import { LightningElement, api, wire } from 'lwc';
 import { NavigationMixin } from 'lightning/navigation';
-import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import getAccessibleTemples from '@salesforce/apex/TempleService.getAccessibleTemples';
 import getTempleDashboardMetrics from '@salesforce/apex/TempleService.getTempleDashboardMetrics';
 import getFinancialSummary from '@salesforce/apex/DonationService.getFinancialSummary';
-import getDarshanStats from '@salesforce/apex/VisitorStatService.getDarshanStats';
-import recordDarshanStats from '@salesforce/apex/VisitorStatService.recordDarshanStats';
 
 const DEVOTEE_COLUMNS = [
     { label: 'Code', fieldName: 'Devotee_Code__c' },
@@ -21,28 +18,15 @@ const DEVOTEE_COLUMNS = [
     }
 ];
 
-const DARSHAN_COLUMNS = [
-    { label: 'Stat #', fieldName: 'Name' },
-    { label: 'Date', fieldName: 'Stat_Date__c', type: 'date' },
-    { label: 'Slot', fieldName: 'Darshan_Slot__c' },
-    { label: 'Visitor Count', fieldName: 'Visitor_Count__c', type: 'number' },
-    { label: 'Notes', fieldName: 'Notes__c' }
-];
-
 export default class TempleDashboard extends NavigationMixin(LightningElement) {
     devoteeColumns = DEVOTEE_COLUMNS;
-    darshanColumns = DARSHAN_COLUMNS;
     _templeId;
     selectedTempleId;
     templeOptions = [];
     templeData;
-    finSummary = { totalDonations: 0, netBalance: 0 };
-    darshanStats = [];
+    finSummary = { totalDonations: 0, totalSevaFees: 0, totalPrasadamSales: 0, totalExpenses: 0, netBalance: 0 };
     errorMessage;
     isLoading = true;
-    isSaving = false;
-    showDarshanModal = false;
-    darshanForm = this.blankDarshanForm();
 
     @api
     get templeId() {
@@ -77,19 +61,6 @@ export default class TempleDashboard extends NavigationMixin(LightningElement) {
         }
     }
 
-    blankDarshanForm() {
-        return {
-            statDate: new Date().toISOString().slice(0, 10),
-            darshanSlot: 'Full Day',
-            visitorCount: 250,
-            notes: ''
-        };
-    }
-
-    get slotOptions() {
-        return ['Full Day', 'Morning', 'Evening'].map((s) => ({ label: s, value: s }));
-    }
-
     async loadDashboard() {
         if (!this.selectedTempleId) {
             this.isLoading = false;
@@ -98,14 +69,12 @@ export default class TempleDashboard extends NavigationMixin(LightningElement) {
         this.isLoading = true;
         this.errorMessage = undefined;
         try {
-            const [tData, fSum, dStats] = await Promise.all([
+            const [tData, fSum] = await Promise.all([
                 getTempleDashboardMetrics({ templeId: this.selectedTempleId }),
-                getFinancialSummary({ templeId: this.selectedTempleId }),
-                getDarshanStats({ templeId: this.selectedTempleId })
+                getFinancialSummary({ templeId: this.selectedTempleId })
             ]);
             this.templeData = tData;
             this.finSummary = fSum;
-            this.darshanStats = dStats;
         } catch (err) {
             this.errorMessage = err?.body?.message || 'Unable to load temple dashboard.';
             this.templeData = undefined;
@@ -140,16 +109,12 @@ export default class TempleDashboard extends NavigationMixin(LightningElement) {
             .join(' • ');
     }
 
-    get totalDarshanVisitors() {
-        return (this.darshanStats || []).reduce((sum, s) => sum + (s.Visitor_Count__c || 0), 0);
+    get sevaAndPrasadamRevenue() {
+        return Number(this.finSummary?.totalSevaFees || 0) + Number(this.finSummary?.totalPrasadamSales || 0);
     }
 
     get hasRecentDevotees() {
         return Boolean(this.templeData?.recentDevotees?.length);
-    }
-
-    get hasDarshanStats() {
-        return this.darshanStats.length > 0;
     }
 
     get recentDevoteeRows() {
@@ -166,40 +131,6 @@ export default class TempleDashboard extends NavigationMixin(LightningElement) {
 
     handleRefresh() {
         this.loadDashboard();
-    }
-
-    openDarshanModal() {
-        this.darshanForm = this.blankDarshanForm();
-        this.showDarshanModal = true;
-    }
-
-    closeDarshanModal() {
-        this.showDarshanModal = false;
-    }
-
-    handleDarshanFormChange(event) {
-        const f = event.currentTarget.dataset.field;
-        this.darshanForm = { ...this.darshanForm, [f]: event.detail.value };
-    }
-
-    async handleSaveDarshan() {
-        this.isSaving = true;
-        try {
-            await recordDarshanStats({
-                templeId: this.selectedTempleId,
-                statDate: this.darshanForm.statDate,
-                visitorCount: Number(this.darshanForm.visitorCount || 0),
-                darshanSlot: this.darshanForm.darshanSlot,
-                notes: this.darshanForm.notes
-            });
-            this.dispatchEvent(new ShowToastEvent({ title: 'Logged', message: 'Anonymous darshan visitor stat recorded.', variant: 'success' }));
-            this.showDarshanModal = false;
-            await this.loadDashboard();
-        } catch (err) {
-            this.dispatchEvent(new ShowToastEvent({ title: 'Error', message: err?.body?.message || 'Save failed', variant: 'error' }));
-        } finally {
-            this.isSaving = false;
-        }
     }
 
     handleOpenRecord() {
