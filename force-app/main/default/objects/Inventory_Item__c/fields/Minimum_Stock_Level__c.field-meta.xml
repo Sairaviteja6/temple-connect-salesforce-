@@ -3,6 +3,7 @@
     <fullName>Minimum_Stock_Level__c</fullName>
     <defaultValue>0</defaultValue>
     <externalId>false</externalId>
+    <inlineHelpText>Minimum threshold quantity; when Current Stock drops to or below this level, Low Stock Alert turns true.</inlineHelpText>
     <label>Minimum Stock Level</label>
     <precision>12</precision>
     <required>false</required>

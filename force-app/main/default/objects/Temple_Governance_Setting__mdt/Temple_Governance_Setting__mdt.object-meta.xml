@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/soap/04/metadata">
+    <description>Configurable governance thresholds and trigger/batch controls for TempleConnect.</description>
+    <label>Temple Governance Setting</label>
+    <pluralLabel>Temple Governance Settings</pluralLabel>
+    <visibility>Public</visibility>
+</CustomObject>

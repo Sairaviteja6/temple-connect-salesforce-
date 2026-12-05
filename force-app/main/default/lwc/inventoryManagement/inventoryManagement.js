@@ -58,7 +58,9 @@ export default class InventoryManagement extends NavigationMixin(LightningElemen
 
     templeFilter = 'ALL';
     lowStockOnly = false;
+    isLoading = false;
     isSaving = false;
+    errorMessage = '';
     showItemModal = false;
     showTxModal = false;
 
@@ -161,6 +163,8 @@ export default class InventoryManagement extends NavigationMixin(LightningElemen
     }
 
     async loadData() {
+        this.isLoading = true;
+        this.errorMessage = '';
         try {
             const tId = this.templeFilter === 'ALL' ? null : this.templeFilter;
             const [itemList, txList] = await Promise.all([
@@ -170,7 +174,10 @@ export default class InventoryManagement extends NavigationMixin(LightningElemen
             this.items = itemList;
             this.transactions = txList;
         } catch (err) {
-            this.showToast('Error', this.extractError(err), 'error');
+            this.errorMessage = this.extractError(err);
+            this.showToast('Error', this.errorMessage, 'error');
+        } finally {
+            this.isLoading = false;
         }
     }
 

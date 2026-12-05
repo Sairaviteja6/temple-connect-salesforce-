@@ -7,7 +7,16 @@
                 <lightning-button label="Refresh" icon-name="utility:refresh" onclick={loadData}></lightning-button>
             </div>
 
-            <div class="slds-var-p-horizontal_medium slds-var-p-bottom_medium">
+            <div class="slds-var-p-horizontal_medium slds-var-p-bottom_medium slds-is-relative">
+                <template if:true={isLoading}>
+                    <lightning-spinner alternative-text="Loading consolidated analytics..." size="medium"></lightning-spinner>
+                </template>
+                <template if:true={errorMessage}>
+                    <div class="slds-notify slds-notify_alert slds-alert_error slds-var-m-bottom_small" role="alert">
+                        <span class="slds-assistive-text">error</span>
+                        <h2>{errorMessage}</h2>
+                    </div>
+                </template>
                 <lightning-layout vertical-align="end" pull-to-boundary="small" class="slds-var-m-bottom_medium">
                     <lightning-layout-item size="12" medium-device-size="6" padding="horizontal-small">
                         <lightning-combobox
@@ -72,6 +81,9 @@
                     <lightning-tab label="Temple-Wise Comparison">
                         <template if:true={hasBreakdown}>
                             <lightning-datatable key-field="templeId" data={analytics.templeBreakdown} columns={breakdownColumns} column-widths-mode="auto" hide-checkbox-column="true"></lightning-datatable>
+                        </template>
+                        <template if:false={hasBreakdown}>
+                            <p class="slds-text-color_weak slds-var-p-vertical_medium">No temple analytics data matches the selected organization and date range.</p>
                         </template>
                     </lightning-tab>
                     <lightning-tab label="Income &amp; Expenditure Statement">

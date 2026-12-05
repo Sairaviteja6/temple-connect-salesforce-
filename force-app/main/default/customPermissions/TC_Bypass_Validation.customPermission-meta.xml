@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomPermission xmlns="http://soap.sforce.com/soap/04/metadata">
+    <description>Allows authorized data migration or admin automation users to bypass TempleConnect validation rules cleanly.</description>
+    <isLicensed>false</isLicensed>
+    <label>TC Bypass Validation</label>
+</CustomPermission>

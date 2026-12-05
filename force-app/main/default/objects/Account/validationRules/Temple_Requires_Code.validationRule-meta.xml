@@ -3,7 +3,7 @@
     <fullName>Temple_Requires_Code</fullName>
     <active>true</active>
     <description>Every Temple Account must have a unique Temple Code.</description>
-    <errorConditionFormula>RecordType.DeveloperName = 'Temple' &amp;&amp; ISBLANK(Temple_Code__c)</errorConditionFormula>
+    <errorConditionFormula>NOT($Permission.TC_Bypass_Validation) &amp;&amp; (RecordType.DeveloperName = 'Temple' &amp;&amp; ISBLANK(Temple_Code__c))</errorConditionFormula>
     <errorDisplayField>Temple_Code__c</errorDisplayField>
     <errorMessage>Temple Code is required for Temple records.</errorMessage>
 </ValidationRule>

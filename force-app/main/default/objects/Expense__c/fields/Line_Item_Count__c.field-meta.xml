@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/soap/04/metadata">
+    <fullName>Line_Item_Count__c</fullName>
+    <inlineHelpText>Total number of itemized Expense Line Items attached to this Expense.</inlineHelpText>
+    <label>Line Item Count</label>
+    <summaryForeignKey>Expense_Line_Item__c.Expense__c</summaryForeignKey>
+    <summaryOperation>count</summaryOperation>
+    <trackHistory>false</trackHistory>
+    <type>Summary</type>
+</CustomField>

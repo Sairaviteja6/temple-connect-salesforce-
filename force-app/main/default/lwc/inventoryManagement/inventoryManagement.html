@@ -8,7 +8,16 @@
                 </template>
             </div>
 
-            <div class="slds-var-p-horizontal_medium slds-var-p-bottom_medium">
+            <div class="slds-var-p-horizontal_medium slds-var-p-bottom_medium slds-is-relative">
+                <template if:true={isLoading}>
+                    <lightning-spinner alternative-text="Loading inventory data..." size="medium"></lightning-spinner>
+                </template>
+                <template if:true={errorMessage}>
+                    <div class="slds-notify slds-notify_alert slds-alert_error slds-var-m-bottom_small" role="alert">
+                        <span class="slds-assistive-text">error</span>
+                        <h2>{errorMessage}</h2>
+                    </div>
+                </template>
                 <lightning-layout vertical-align="end" pull-to-boundary="small" class="slds-var-m-bottom_medium">
                     <lightning-layout-item size="12" medium-device-size="5" padding="horizontal-small">
                         <lightning-combobox label="Temple" value={templeFilter} options={templeFilterOptions} onchange={handleTempleFilterChange}></lightning-combobox>

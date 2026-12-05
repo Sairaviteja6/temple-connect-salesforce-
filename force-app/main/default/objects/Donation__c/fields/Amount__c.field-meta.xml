@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/soap/2006/04/metadata">
     <fullName>Amount__c</fullName>
+    <inlineHelpText>Donation amount in INR. Donations at or above the governance threshold (INR 25,000 default) trigger Finance Audit verification.</inlineHelpText>
     <label>Amount</label>
     <precision>16</precision>
     <required>true</required>

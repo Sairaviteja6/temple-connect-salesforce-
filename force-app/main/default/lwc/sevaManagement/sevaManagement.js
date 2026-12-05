@@ -77,7 +77,9 @@ export default class SevaManagement extends NavigationMixin(LightningElement) {
     userContext;
 
     templeFilter = 'ALL';
+    isLoading = false;
     isSaving = false;
+    errorMessage = '';
     showSevaModal = false;
     showSlotModal = false;
     showBookModal = false;
@@ -214,6 +216,8 @@ export default class SevaManagement extends NavigationMixin(LightningElement) {
     }
 
     async loadData() {
+        this.isLoading = true;
+        this.errorMessage = '';
         try {
             const tId = this.templeFilter === 'ALL' ? null : this.templeFilter;
             const [sList, slList, bList] = await Promise.all([
@@ -225,7 +229,10 @@ export default class SevaManagement extends NavigationMixin(LightningElement) {
             this.slots = slList;
             this.bookings = bList;
         } catch (err) {
-            this.showToast('Error', this.extractError(err), 'error');
+            this.errorMessage = this.extractError(err);
+            this.showToast('Error', this.errorMessage, 'error');
+        } finally {
+            this.isLoading = false;
         }
     }
 

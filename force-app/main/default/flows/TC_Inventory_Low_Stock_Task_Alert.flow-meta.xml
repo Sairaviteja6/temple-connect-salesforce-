@@ -26,6 +26,9 @@
         <connector>
             <targetReference>Set_Alert_Open_Flag</targetReference>
         </connector>
+        <faultConnector>
+            <targetReference>Log_Flow_Fault</targetReference>
+        </faultConnector>
         <inputAssignments>
             <field>Description</field>
             <value>
@@ -65,11 +68,59 @@
         <object>Task</object>
         <storeOutputAutomatically>true</storeOutputAutomatically>
     </recordCreates>
+    <recordCreates>
+        <name>Log_Flow_Fault</name>
+        <label>Log Flow Fault</label>
+        <locationX>440</locationX>
+        <locationY>431</locationY>
+        <inputAssignments>
+            <field>Description</field>
+            <value>
+                <elementReference>$Flow.FaultMessage</elementReference>
+            </value>
+        </inputAssignments>
+        <inputAssignments>
+            <field>OwnerId</field>
+            <value>
+                <elementReference>$Record.OwnerId</elementReference>
+            </value>
+        </inputAssignments>
+        <inputAssignments>
+            <field>Priority</field>
+            <value>
+                <stringValue>High</stringValue>
+            </value>
+        </inputAssignments>
+        <inputAssignments>
+            <field>Status</field>
+            <value>
+                <stringValue>Not Started</stringValue>
+            </value>
+        </inputAssignments>
+        <inputAssignments>
+            <field>Subject</field>
+            <value>
+                <stringValue>Flow Execution Fault: Low Stock Task Alert</stringValue>
+            </value>
+        </inputAssignments>
+        <inputAssignments>
+            <field>WhatId</field>
+            <value>
+                <elementReference>$Record.Id</elementReference>
+            </value>
+        </inputAssignments>
+        <object>Task</object>
+        <storeOutputAutomatically>true</storeOutputAutomatically>
+    </recordCreates>
     <recordUpdates>
         <name>Set_Alert_Open_Flag</name>
         <label>Set Alert Open Flag</label>
         <locationX>176</locationX>
         <locationY>431</locationY>
+        <faultConnector>
+            <isGoTo>true</isGoTo>
+            <targetReference>Log_Flow_Fault</targetReference>
+        </faultConnector>
         <inputAssignments>
             <field>Low_Stock_Alert_Open__c</field>
             <value>

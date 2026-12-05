@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/soap/04/metadata">
+    <fullName>Item_Description__c</fullName>
+    <externalId>false</externalId>
+    <inlineHelpText>Brief description of the purchased good or service on the vendor bill.</inlineHelpText>
+    <label>Item Description</label>
+    <length>255</length>
+    <required>true</required>
+    <trackHistory>false</trackHistory>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

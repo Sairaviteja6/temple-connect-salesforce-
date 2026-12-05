@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/soap/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>Itemized line items under a Temple Expense voucher supporting Roll-Up Summary totals.</description>
+    <enableActivities>false</enableActivities>
+    <enableBulkApi>true</enableBulkApi>
+    <enableHistory>false</enableHistory>
+    <enableReports>true</enableReports>
+    <enableSearch>true</enableSearch>
+    <enableSharing>true</enableSharing>
+    <enableStreamingApi>true</enableStreamingApi>
+    <label>Expense Line Item</label>
+    <nameField>
+        <displayFormat>ELI-{0000}</displayFormat>
+        <label>Line Item #</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Expense Line Items</pluralLabel>
+    <sharingModel>ControlledByParent</sharingModel>
+</CustomObject>

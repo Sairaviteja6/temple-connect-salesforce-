@@ -48,7 +48,9 @@ export default class ReportDashboard extends LightningElement {
     statement;
     announcements = [];
     showAnnModal = false;
+    isLoading = false;
     isSaving = false;
+    errorMessage = '';
     annForm = this.blankAnnForm();
 
     @wire(getPeethams)
@@ -165,6 +167,8 @@ export default class ReportDashboard extends LightningElement {
     }
 
     async loadData() {
+        this.isLoading = true;
+        this.errorMessage = '';
         try {
             const orgId = this.selectedOrgId || null;
             const startDate = this.computePresetStartDate();
@@ -177,7 +181,10 @@ export default class ReportDashboard extends LightningElement {
             this.statement = stmtRes;
             this.announcements = annRes;
         } catch (err) {
-            this.showToast('Error', this.extractError(err), 'error');
+            this.errorMessage = this.extractError(err);
+            this.showToast('Error', this.errorMessage, 'error');
+        } finally {
+            this.isLoading = false;
         }
     }
 

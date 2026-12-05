@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Report xmlns="http://soap.sforce.com/soap/04/metadata">
+    <aggregates>
+        <calculatedFormula>Donation__c.Amount__c:SUM / RowCount</calculatedFormula>
+        <datatype>currency</datatype>
+        <description>Average donation amount per contribution across temple and payment mode cells.</description>
+        <developerName>FORMULA1</developerName>
+        <isActive>true</isActive>
+        <isCrossBlock>false</isCrossBlock>
+        <masterLabel>Average Donation (INR)</masterLabel>
+        <scale>2</scale>
+    </aggregates>
+    <buckets>
+        <bucketType>number</bucketType>
+        <developerName>BucketField_DonationTier</developerName>
+        <masterLabel>Donation Tier</masterLabel>
+        <nullTreatment>z</nullTreatment>
+        <sourceColumnName>Donation__c.Amount__c</sourceColumnName>
+        <useOther>false</useOther>
+        <values>
+            <sourceValues>
+                <to>1000</to>
+            </sourceValues>
+            <value>Micro Offering (&lt;= INR 1,000)</value>
+        </values>
+        <values>
+            <sourceValues>
+                <from>1000</from>
+                <to>24999.99</to>
+            </sourceValues>
+            <value>Standard Offering</value>
+        </values>
+        <values>
+            <sourceValues>
+                <from>24999.99</from>
+            </sourceValues>
+            <value>High Value (Audit Tier)</value>
+        </values>
+    </buckets>
+    <chart>
+        <backgroundColor1>#FFFFFF</backgroundColor1>
+        <backgroundColor2>#FFFFFF</backgroundColor2>
+        <backgroundFadeDir>Diagonal</backgroundFadeDir>
+        <chartSummaries>
+            <aggregate>Sum</aggregate>
+            <axisBinding>y</axisBinding>
+            <column>Donation__c.Amount__c</column>
+        </chartSummaries>
+        <chartType>HorizontalBarStacked</chartType>
+        <enableHoverLabels>false</enableHoverLabels>
+        <expandOthers>true</expandOthers>
+        <groupingColumn>Donation__c.Temple__c</groupingColumn>
+        <legendPosition>Right</legendPosition>
+        <location>CHART_BOTTOM</location>
+        <secondaryGroupingColumn>Donation__c.Payment_Mode__c</secondaryGroupingColumn>
+        <showAxisLabels>true</showAxisLabels>
+        <showPercentage>false</showPercentage>
+        <showTotal>false</showTotal>
+        <showValues>false</showValues>
+        <size>Medium</size>
+        <summaryAxisRange>Auto</summaryAxisRange>
+        <textColor>#000000</textColor>
+        <textSize>12</textSize>
+        <title>Donations by Temple and Payment Mode</title>
+        <titleColor>#000000</titleColor>
+        <titleSize>18</titleSize>
+    </chart>
+    <columns>
+        <field>CUST_NAME</field>
+    </columns>
+    <columns>
+        <field>Donation__c.Devotee__c</field>
+    </columns>
+    <columns>
+        <aggregateTypes>Sum</aggregateTypes>
+        <field>Donation__c.Amount__c</field>
+    </columns>
+    <columns>
+        <field>BucketField_DonationTier</field>
+    </columns>
+    <format>Matrix</format>
+    <groupingsAcross>
+        <dateGranularity>Day</dateGranularity>
+        <field>Donation__c.Payment_Mode__c</field>
+        <sortOrder>Asc</sortOrder>
+    </groupingsAcross>
+    <groupingsDown>
+        <dateGranularity>Day</dateGranularity>
+        <field>Donation__c.Temple__c</field>
+        <sortOrder>Asc</sortOrder>
+    </groupingsDown>
+    <name>Donations Matrix by Temple and Mode</name>
+    <reportType>CustomEntity$Donation__c</reportType>
+    <scope>organization</scope>
+    <showDetails>false</showDetails>
+    <timeFrameFilter>
+        <dateColumn>Donation__c.Donation_Date__c</dateColumn>
+        <interval>INTERVAL_CUSTOM</interval>
+    </timeFrameFilter>
+</Report>

@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Report xmlns="http://soap.sforce.com/soap/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+    <block>
+        <blockInfo>
+            <blockId>B0</blockId>
+            <joinTable>Account</joinTable>
+        </blockInfo>
+        <columns>
+            <field>Account.Donations__r$Name</field>
+        </columns>
+        <columns>
+            <aggregateTypes>Sum</aggregateTypes>
+            <field>Account.Donations__r$Amount__c</field>
+        </columns>
+        <columns>
+            <field>Account.Donations__r$Payment_Mode__c</field>
+        </columns>
+        <format>Summary</format>
+        <name>Donations by Temple</name>
+        <reportType>Temples_with_Donations__c</reportType>
+        <scope>organization</scope>
+        <showDetails>true</showDetails>
+        <timeFrameFilter>
+            <dateColumn>Account.Donations__r$Donation_Date__c</dateColumn>
+            <interval>INTERVAL_CUSTOM</interval>
+        </timeFrameFilter>
+    </block>
+    <block>
+        <blockInfo>
+            <blockId>B1</blockId>
+            <joinTable>Account</joinTable>
+        </blockInfo>
+        <columns>
+            <field>Account.Expenses__r$Name</field>
+        </columns>
+        <columns>
+            <aggregateTypes>Sum</aggregateTypes>
+            <field>Account.Expenses__r$Amount__c</field>
+        </columns>
+        <columns>
+            <field>Account.Expenses__r$Approval_Status__c</field>
+        </columns>
+        <format>Summary</format>
+        <name>Expenses by Temple</name>
+        <reportType>Temples_with_Expenses__c</reportType>
+        <scope>organization</scope>
+        <showDetails>true</showDetails>
+        <timeFrameFilter>
+            <dateColumn>Account.Expenses__r$Expense_Date__c</dateColumn>
+            <interval>INTERVAL_CUSTOM</interval>
+        </timeFrameFilter>
+    </block>
+    <blockInfo>
+        <blockId xsi:nil="true"/>
+        <joinTable>Account</joinTable>
+    </blockInfo>
+    <description>Joined multi-block report combining Temple Donations and Temple Expenses grouped by Temple Account.</description>
+    <format>MultiBlock</format>
+    <groupingsDown>
+        <dateGranularity>Day</dateGranularity>
+        <field>Account$Name</field>
+        <sortOrder>Asc</sortOrder>
+    </groupingsDown>
+    <name>Temple Finance Joined</name>
+    <reportType>Temples_with_Donations__c</reportType>
+    <showDetails>true</showDetails>
+</Report>

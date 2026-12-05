@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Report xmlns="http://soap.sforce.com/soap/04/metadata">
+    <columns>
+        <field>ACCOUNT.NAME</field>
+    </columns>
+    <columns>
+        <field>Account.Temple_Code__c</field>
+    </columns>
+    <columns>
+        <field>Account.Presiding_Deity__c</field>
+    </columns>
+    <columns>
+        <field>ADDRESS1_CITY</field>
+    </columns>
+    <columns>
+        <field>Account.Operational_Status__c</field>
+    </columns>
+    <crossFilters>
+        <criteriaItems>
+            <column>Amount__c</column>
+            <isUnlocked>false</isUnlocked>
+            <operator>greaterOrEqual</operator>
+            <value>25000</value>
+        </criteriaItems>
+        <operation>with</operation>
+        <primaryTableColumn>ACCOUNT_ID</primaryTableColumn>
+        <relatedTable>Donation__c</relatedTable>
+        <relatedTableJoinColumn>Temple__c</relatedTableJoinColumn>
+    </crossFilters>
+    <description>Cross-filter report identifying Temples WITH High-Value Donations (&gt;= INR 25,000).</description>
+    <filter>
+        <criteriaItems>
+            <column>Account.Temple_Code__c</column>
+            <columnToColumn>false</columnToColumn>
+            <isUnlocked>true</isUnlocked>
+            <operator>notEqual</operator>
+            <value></value>
+        </criteriaItems>
+    </filter>
+    <format>Tabular</format>
+    <name>Temples with High-Value Donations</name>
+    <reportType>AccountList</reportType>
+    <scope>organization</scope>
+    <showDetails>true</showDetails>
+    <timeFrameFilter>
+        <dateColumn>CREATED_DATE</dateColumn>
+        <interval>INTERVAL_CUSTOM</interval>
+    </timeFrameFilter>
+</Report>

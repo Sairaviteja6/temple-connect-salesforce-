@@ -3,7 +3,7 @@
     <fullName>Temple_Requires_Parent_Peetham</fullName>
     <active>true</active>
     <description>Non-independent Institution Accounts must link to a Managing Organization.</description>
-    <errorConditionFormula>RecordType.DeveloperName = 'Temple' &amp;&amp; ISBLANK(ParentId) &amp;&amp; TEXT(Relationship_Type__c) != 'Independent'</errorConditionFormula>
+    <errorConditionFormula>NOT($Permission.TC_Bypass_Validation) &amp;&amp; (RecordType.DeveloperName = 'Temple' &amp;&amp; ISBLANK(ParentId) &amp;&amp; TEXT(Relationship_Type__c) != 'Independent')</errorConditionFormula>
     <errorDisplayField>ParentId</errorDisplayField>
     <errorMessage>An Institution must be associated with a Managing Organization unless marked Independent.</errorMessage>
 </ValidationRule>

@@ -4,6 +4,7 @@
     <caseSensitive>false</caseSensitive>
     <description>Unique temple-scoped mobile composite key (Temple_Code + Normalized_Mobile) preventing duplicate devotees within the same temple while allowing the same mobile across different temples.</description>
     <externalId>true</externalId>
+    <inlineHelpText>System-managed composite uniqueness key (&lt;TempleCode&gt;-&lt;10DigitMobile&gt;) preventing duplicate devotees within one Temple while enabling discovery across Temples.</inlineHelpText>
     <label>Temple Mobile Key</label>
     <length>80</length>
     <required>false</required>

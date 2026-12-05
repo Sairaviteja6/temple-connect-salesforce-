@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/soap/04/metadata">
+    <fullName>Expense__c</fullName>
+    <inlineHelpText>Parent Temple Expense record owning this line item.</inlineHelpText>
+    <label>Expense</label>
+    <referenceTo>Expense__c</referenceTo>
+    <relationshipLabel>Expense Line Items</relationshipLabel>
+    <relationshipName>Expense_Line_Items</relationshipName>
+    <relationshipOrder>0</relationshipOrder>
+    <reparentableMasterDetail>false</reparentableMasterDetail>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <type>MasterDetail</type>
+    <writeRequiresMasterRead>false</writeRequiresMasterRead>
+</CustomField>

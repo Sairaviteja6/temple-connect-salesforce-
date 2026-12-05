@@ -2,7 +2,7 @@
 <ValidationRule xmlns="http://soap.sforce.com/soap/2006/04/metadata">
     <fullName>End_After_Start</fullName>
     <active>true</active>
-    <errorConditionFormula>End_DateTime__c &lt; Start_DateTime__c</errorConditionFormula>
+    <errorConditionFormula>NOT($Permission.TC_Bypass_Validation) &amp;&amp; (End_DateTime__c &lt; Start_DateTime__c)</errorConditionFormula>
     <errorDisplayField>End_DateTime__c</errorDisplayField>
     <errorMessage>Event End Date &amp; Time must be on or after Start Date &amp; Time.</errorMessage>
 </ValidationRule>

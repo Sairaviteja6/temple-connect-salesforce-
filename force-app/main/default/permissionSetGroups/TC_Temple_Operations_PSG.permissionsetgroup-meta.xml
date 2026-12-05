@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSetGroup xmlns="http://soap.sforce.com/soap/04/metadata">
+    <description>Unified Permission Set Group combining day-to-day Temple Operations roles (Seva Coordinator, Inventory Manager, Event Coordinator, and Staff Volunteer).</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>TC Temple Operations PSG</label>
+    <permissionSets>TC_Event_Coordinator</permissionSets>
+    <permissionSets>TC_Inventory_Manager</permissionSets>
+    <permissionSets>TC_Seva_Coordinator</permissionSets>
+    <permissionSets>TC_Temple_Staff_Volunteer</permissionSets>
+    <status>Updated</status>
+</PermissionSetGroup>

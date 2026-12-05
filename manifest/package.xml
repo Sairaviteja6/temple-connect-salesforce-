@@ -40,6 +40,11 @@
         <members>Contact.Registration_Source__c</members>
         <members>Contact.SMS_WhatsApp_Opt_In__c</members>
         <members>Contact.Temple_Mobile_Key__c</members>
+        <members>Expense__c.Line_Item_Count__c</members>
+        <members>Expense__c.Line_Item_Total__c</members>
+        <members>Temple_Governance_Setting__mdt.High_Value_Donation_Threshold__c</members>
+        <members>Temple_Governance_Setting__mdt.Low_Stock_Batch_Size__c</members>
+        <members>Temple_Governance_Setting__mdt.Triggers_Enabled__c</members>
         <name>CustomField</name>
     </types>
     <types>
@@ -50,6 +55,7 @@
         <members>Donation__c</members>
         <members>Event_Registration__c</members>
         <members>Expense__c</members>
+        <members>Expense_Line_Item__c</members>
         <members>Inventory_Item__c</members>
         <members>Organization_Temple_Relationship__c</members>
         <members>Payment_Transaction__c</members>
@@ -60,8 +66,13 @@
         <members>Stock_Transaction__c</members>
         <members>Temple_Event__c</members>
         <members>Temple_Membership__c</members>
+        <members>Temple_Governance_Setting__mdt</members>
         <members>Volunteer_Assignment__c</members>
         <name>CustomObject</name>
+    </types>
+    <types>
+        <members>Temple_Governance_Setting.Default</members>
+        <name>CustomMetadata</name>
     </types>
     <types>
         <members>Account.Temple_Requires_Code</members>
@@ -98,6 +109,7 @@
         <members>TC_Manage_Inventory</members>
         <members>TC_Manage_Sevas</members>
         <members>TC_Manage_Temples</members>
+        <members>TC_Bypass_Validation</members>
         <members>TC_View_Consolidated_Reports</members>
         <name>CustomPermission</name>
     </types>
@@ -111,29 +123,47 @@
         <members>TC_Temple_Accountant</members>
         <members>TC_Temple_Admin</members>
         <members>TC_Temple_Staff_Volunteer</members>
+        <members>TC_Validation_Bypass</members>
         <name>PermissionSet</name>
     </types>
     <types>
+        <members>TC_Temple_Operations_PSG</members>
+        <name>PermissionSetGroup</name>
+    </types>
+    <types>
+        <members>AccountTriggerHandler</members>
         <members>AnalyticsController</members>
         <members>AnnouncementService</members>
+        <members>BaseTempleNotifier</members>
+        <members>BulkAndPlatformTests</members>
+        <members>ContactTriggerHandler</members>
         <members>DevoteePortalController</members>
         <members>DevoteeService</members>
         <members>DevoteeServiceTest</members>
         <members>DonationReceiptPDFController</members>
         <members>DonationService</members>
+        <members>DonationTriggerHandler</members>
+        <members>EmailTempleNotifier</members>
         <members>EventService</members>
         <members>ExpenseService</members>
         <members>FinanceServiceTest</members>
         <members>InventoryService</members>
+        <members>ITempleNotifier</members>
+        <members>LowStockMonitorBatch</members>
         <members>SevaService</members>
+        <members>StockTransactionTriggerHandler</members>
+        <members>TaskTempleNotifier</members>
         <members>TempleMembershipTriggerHandler</members>
         <members>TempleOperationsTest</members>
         <members>TempleService</members>
         <members>TempleServiceTest</members>
         <members>TempleSharingService</members>
         <members>TempleSharingTest</members>
+        <members>TempleTestDataFactory</members>
+        <members>TempleTriggerConfig</members>
         <members>TempleConnectPublicController</members>
         <members>TempleConnectPublicControllerTest</members>
+        <members>TriggerHandlerBase</members>
         <members>VisitorStatService</members>
         <name>ApexClass</name>
     </types>
@@ -164,6 +194,7 @@
     <types>
         <members>Donation__c</members>
         <members>Expense__c</members>
+        <members>Expense_Line_Item__c</members>
         <members>Inventory_Item__c</members>
         <members>Organization_Temple_Relationship__c</members>
         <members>Payment_Transaction__c</members>
@@ -187,12 +218,20 @@
         <members>Temple_Connect_Reports</members>
         <members>Temple_Connect_Reports/Devotee_Memberships_by_Temple</members>
         <members>Temple_Connect_Reports/Devotees_by_Temple</members>
+        <members>Temple_Connect_Reports/Donations_Matrix_by_Temple_and_Mode</members>
         <members>Temple_Connect_Reports/Donations_Summary_by_Temple</members>
         <members>Temple_Connect_Reports/Event_Registrations_by_Temple</members>
         <members>Temple_Connect_Reports/Expenses_Summary_by_Temple</members>
         <members>Temple_Connect_Reports/Inventory_Status_by_Temple</members>
         <members>Temple_Connect_Reports/Seva_Bookings_by_Temple</members>
+        <members>Temple_Connect_Reports/Temple_Finance_Joined</members>
+        <members>Temple_Connect_Reports/Temples_with_High_Value_Donations</members>
         <name>Report</name>
+    </types>
+    <types>
+        <members>Temples_with_Donations</members>
+        <members>Temples_with_Expenses</members>
+        <name>ReportType</name>
     </types>
     <types>
         <members>Temple_Connect_Dashboards</members>
@@ -221,11 +260,25 @@
         <name>Layout</name>
     </types>
     <types>
+        <members>TC_Devotee_Counter_Registration_Screen</members>
         <members>TC_Expense_Approval_Review_Task</members>
         <members>TC_High_Value_Donation_Audit_Task</members>
         <members>TC_Inventory_Low_Stock_Reset</members>
         <members>TC_Inventory_Low_Stock_Task_Alert</members>
+        <members>TC_Seva_Booking_Daily_Reminder</members>
         <name>Flow</name>
+    </types>
+    <types>
+        <members>Expense__c.TC_Expense_Approval</members>
+        <name>ApprovalProcess</name>
+    </types>
+    <types>
+        <members>Expense__c</members>
+        <name>Workflow</name>
+    </types>
+    <types>
+        <members>Seva_Booking_Status_Path</members>
+        <name>PathAssistant</name>
     </types>
     <types>
         <members>DonationReceiptPDF</members>
@@ -238,7 +291,9 @@
     </types>
     <types>
         <members>Devotee_Contact_Record_Page</members>
+        <members>Seva_Booking_Record_Page</members>
         <members>Temple_Account_Record_Page</members>
+        <members>Temple_Connect_UtilityBar</members>
         <name>FlexiPage</name>
     </types>
     <types>

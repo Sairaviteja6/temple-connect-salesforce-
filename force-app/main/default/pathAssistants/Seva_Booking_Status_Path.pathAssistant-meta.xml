@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PathAssistant xmlns="http://soap.sforce.com/soap/04/metadata">
+    <active>true</active>
+    <entityName>Seva_Booking__c</entityName>
+    <fieldName>Status__c</fieldName>
+    <masterLabel>Seva Booking Status Path</masterLabel>
+    <pathAssistantSteps>
+        <fieldNames>Booking_Date__c</fieldNames>
+        <fieldNames>Slot_Time__c</fieldNames>
+        <fieldNames>Quantity__c</fieldNames>
+        <info>Verify devotee Sankalpam details and slot capacity before confirming this Seva request.</info>
+        <picklistValueName>Requested</picklistValueName>
+    </pathAssistantSteps>
+    <pathAssistantSteps>
+        <fieldNames>Assigned_Priest_Name__c</fieldNames>
+        <fieldNames>Sankalpam_Notes__c</fieldNames>
+        <info>Seva is confirmed. An automated reminder task is queued 1 day before Booking Date.</info>
+        <picklistValueName>Confirmed</picklistValueName>
+    </pathAssistantSteps>
+    <pathAssistantSteps>
+        <fieldNames>Total_Amount__c</fieldNames>
+        <fieldNames>Related_Donation__c</fieldNames>
+        <info>Seva has been performed. Ensure receipt and Prasadam dispatch are complete.</info>
+        <picklistValueName>Completed</picklistValueName>
+    </pathAssistantSteps>
+    <recordTypeName>__MASTER__</recordTypeName>
+</PathAssistant>

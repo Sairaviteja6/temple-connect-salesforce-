@@ -18,14 +18,39 @@
         </value>
     </processMetadataValues>
     <processType>AutoLaunchedFlow</processType>
+    <decisions>
+        <name>Check_Dynamic_Threshold</name>
+        <label>Check Dynamic Threshold</label>
+        <locationX>176</locationX>
+        <locationY>276</locationY>
+        <defaultConnectorLabel>Below Threshold</defaultConnectorLabel>
+        <rules>
+            <name>Meets_Governance_Threshold</name>
+            <conditionLogic>and</conditionLogic>
+            <conditions>
+                <leftValueReference>$Record.Amount__c</leftValueReference>
+                <operator>GreaterThanOrEqualTo</operator>
+                <rightValue>
+                    <elementReference>$CustomMetadata.Temple_Governance_Setting__mdt.Default.High_Value_Donation_Threshold__c</elementReference>
+                </rightValue>
+            </conditions>
+            <connector>
+                <targetReference>Create_Audit_Verification_Task</targetReference>
+            </connector>
+            <label>Meets Governance Threshold</label>
+        </rules>
+    </decisions>
     <recordCreates>
         <name>Create_Audit_Verification_Task</name>
         <label>Create Audit Verification Task</label>
         <locationX>176</locationX>
-        <locationY>323</locationY>
+        <locationY>384</locationY>
         <connector>
             <targetReference>Mark_Audit_Task_Created</targetReference>
         </connector>
+        <faultConnector>
+            <targetReference>Log_Flow_Fault</targetReference>
+        </faultConnector>
         <inputAssignments>
             <field>Description</field>
             <value>
@@ -65,11 +90,59 @@
         <object>Task</object>
         <storeOutputAutomatically>true</storeOutputAutomatically>
     </recordCreates>
+    <recordCreates>
+        <name>Log_Flow_Fault</name>
+        <label>Log Flow Fault</label>
+        <locationX>440</locationX>
+        <locationY>492</locationY>
+        <inputAssignments>
+            <field>Description</field>
+            <value>
+                <elementReference>$Flow.FaultMessage</elementReference>
+            </value>
+        </inputAssignments>
+        <inputAssignments>
+            <field>OwnerId</field>
+            <value>
+                <elementReference>$Record.OwnerId</elementReference>
+            </value>
+        </inputAssignments>
+        <inputAssignments>
+            <field>Priority</field>
+            <value>
+                <stringValue>High</stringValue>
+            </value>
+        </inputAssignments>
+        <inputAssignments>
+            <field>Status</field>
+            <value>
+                <stringValue>Not Started</stringValue>
+            </value>
+        </inputAssignments>
+        <inputAssignments>
+            <field>Subject</field>
+            <value>
+                <stringValue>Flow Execution Fault: High-Value Donation Audit</stringValue>
+            </value>
+        </inputAssignments>
+        <inputAssignments>
+            <field>WhatId</field>
+            <value>
+                <elementReference>$Record.Id</elementReference>
+            </value>
+        </inputAssignments>
+        <object>Task</object>
+        <storeOutputAutomatically>true</storeOutputAutomatically>
+    </recordCreates>
     <recordUpdates>
         <name>Mark_Audit_Task_Created</name>
         <label>Mark Audit Task Created</label>
         <locationX>176</locationX>
-        <locationY>431</locationY>
+        <locationY>492</locationY>
+        <faultConnector>
+            <isGoTo>true</isGoTo>
+            <targetReference>Log_Flow_Fault</targetReference>
+        </faultConnector>
         <inputAssignments>
             <field>High_Value_Audit_Task_Created__c</field>
             <value>
@@ -82,15 +155,15 @@
         <locationX>50</locationX>
         <locationY>0</locationY>
         <connector>
-            <targetReference>Create_Audit_Verification_Task</targetReference>
+            <targetReference>Check_Dynamic_Threshold</targetReference>
         </connector>
         <doesRequireRecordChangedToMeetCriteria>true</doesRequireRecordChangedToMeetCriteria>
         <filterLogic>and</filterLogic>
         <filters>
             <field>Amount__c</field>
-            <operator>GreaterThanOrEqualTo</operator>
+            <operator>GreaterThan</operator>
             <value>
-                <numberValue>25000.0</numberValue>
+                <numberValue>0.0</numberValue>
             </value>
         </filters>
         <filters>

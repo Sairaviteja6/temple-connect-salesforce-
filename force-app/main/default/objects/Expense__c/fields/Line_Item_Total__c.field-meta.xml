@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/soap/04/metadata">
+    <fullName>Line_Item_Total__c</fullName>
+    <inlineHelpText>Automatically calculated sum of all child Expense Line Item amounts.</inlineHelpText>
+    <label>Line Item Total</label>
+    <summarizedField>Expense_Line_Item__c.Line_Amount__c</summarizedField>
+    <summaryForeignKey>Expense_Line_Item__c.Expense__c</summaryForeignKey>
+    <summaryOperation>sum</summaryOperation>
+    <trackHistory>false</trackHistory>
+    <type>Summary</type>
+</CustomField>

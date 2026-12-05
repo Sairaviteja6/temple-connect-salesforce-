@@ -3,6 +3,7 @@
     <fullName>Normalized_Mobile__c</fullName>
     <description>Canonical 10-digit mobile number normalized from MobilePhone or Phone. Intentionally non-unique across temples.</description>
     <externalId>true</externalId>
+    <inlineHelpText>Last 10 numeric digits extracted from MobilePhone/Phone for cross-temple devotee matching.</inlineHelpText>
     <label>Normalized Mobile</label>
     <length>20</length>
     <required>false</required>

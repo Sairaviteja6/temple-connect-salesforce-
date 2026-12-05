@@ -2,7 +2,7 @@
 <ValidationRule xmlns="http://soap.sforce.com/soap/04/metadata">
     <fullName>Positive_Quantity</fullName>
     <active>true</active>
-    <errorConditionFormula>Quantity__c &lt;= 0</errorConditionFormula>
+    <errorConditionFormula>NOT($Permission.TC_Bypass_Validation) &amp;&amp; (Quantity__c &lt;= 0)</errorConditionFormula>
     <errorDisplayField>Quantity__c</errorDisplayField>
     <errorMessage>Transaction Quantity must be greater than zero.</errorMessage>
 </ValidationRule>

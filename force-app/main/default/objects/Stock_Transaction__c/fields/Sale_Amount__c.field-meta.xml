@@ -2,6 +2,7 @@
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Sale_Amount__c</fullName>
     <description>Prasadam / inventory sale revenue collected (kept separate from Donations and Purchase Total_Cost__c).</description>
+    <inlineHelpText>INR revenue collected on counter Prasadam/item Sale transactions; tracked separately from Donations.</inlineHelpText>
     <label>Sale Amount</label>
     <precision>16</precision>
     <required>false</required>

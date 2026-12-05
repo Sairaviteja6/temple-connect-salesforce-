@@ -34,5 +34,15 @@
     <tabs>Inventory_Item__c</tabs>
     <tabs>standard-report</tabs>
     <tabs>standard-Dashboard</tabs>
+    <actionOverrides>
+        <actionName>View</actionName>
+        <comment>Dynamic Forms and Status Path for Seva Booking</comment>
+        <content>Seva_Booking_Record_Page</content>
+        <formFactor>Large</formFactor>
+        <skipRecordTypeSelect>false</skipRecordTypeSelect>
+        <type>Flexipage</type>
+        <pageOrSobjectType>Seva_Booking__c</pageOrSobjectType>
+    </actionOverrides>
     <uiType>Lightning</uiType>
+    <utilityBar>Temple_Connect_UtilityBar</utilityBar>
 </CustomApplication>

@@ -2,7 +2,19 @@
 <CustomField xmlns="http://soap.sforce.com/soap/2006/04/metadata">
     <fullName>Seva__c</fullName>
     <deleteConstraint>Restrict</deleteConstraint>
+    <inlineHelpText>Only active Seva catalog offerings can be selected for booking.</inlineHelpText>
     <label>Seva</label>
+    <lookupFilter>
+        <active>true</active>
+        <errorMessage>Only active Seva catalog offerings can be booked.</errorMessage>
+        <filterItems>
+            <field>Seva__c.Is_Active__c</field>
+            <operation>equals</operation>
+            <value>True</value>
+        </filterItems>
+        <infoMessage>Filtered to active Seva offerings.</infoMessage>
+        <isOptional>false</isOptional>
+    </lookupFilter>
     <referenceTo>Seva__c</referenceTo>
     <relationshipLabel>Seva Bookings</relationshipLabel>
     <relationshipName>Seva_Bookings</relationshipName>
