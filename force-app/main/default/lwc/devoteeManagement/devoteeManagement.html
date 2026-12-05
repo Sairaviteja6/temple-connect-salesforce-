@@ -56,7 +56,7 @@
                         </lightning-layout-item>
                     </lightning-layout>
 
-                    <template if:true={hasLookupMatch}>
+                    <template if:true={hasLocalLookupMatch}>
                         <div class="slds-box slds-theme_default slds-var-m-top_small slds-grid slds-wrap slds-grid_align-spread slds-grid_vertical-align-center">
                             <div>
                                 <p class="slds-text-heading_small">{lookupResult.contact.Name}</p>
@@ -70,6 +70,27 @@
                                 <lightning-button label="View 360°" onclick={openLookupProfileModal} class="slds-var-m-right_x-small"></lightning-button>
                                 <lightning-button label="Book Seva" onclick={handleBookSevaFromLookup} class="slds-var-m-right_x-small"></lightning-button>
                                 <lightning-button label="Add Donation" variant="brand" onclick={handleAddDonationFromLookup}></lightning-button>
+                            </div>
+                        </div>
+                    </template>
+
+                    <template if:true={hasNetworkLookupMatch}>
+                        <div class="slds-box slds-theme_default slds-var-m-top_small slds-grid slds-wrap slds-grid_align-spread slds-grid_vertical-align-center">
+                            <div>
+                                <p class="slds-text-heading_small">{lookupResult.contact.Name}</p>
+                                <p class="slds-text-body_small slds-text-color_weak">
+                                    Registered at <strong>{lookupResult.registeredTempleName}</strong> &bull;
+                                    Mobile: {lookupResult.contact.Normalized_Mobile__c} &bull;
+                                    (Basic profile visible across Peetham; other temple donations &amp; sevas are hidden)
+                                </p>
+                            </div>
+                            <div class="slds-var-m-top_x-small">
+                                <lightning-button
+                                    label="Register in This Temple"
+                                    variant="brand"
+                                    icon-name="utility:adduser"
+                                    onclick={openAdoptFromLookup}
+                                ></lightning-button>
                             </div>
                         </div>
                     </template>
@@ -342,6 +363,12 @@
                                 </lightning-layout-item>
                             </lightning-layout>
 
+                            <template if:true={isProfileNetworkOnly}>
+                                <div class="slds-notify slds-notify_alert slds-alert_warning slds-var-m-bottom_medium" role="alert">
+                                    <span>Showing basic devotee profile from <strong>{selectedProfile.contact.registeredTempleName}</strong>. Financial and Seva history from other temples are hidden.</span>
+                                </div>
+                            </template>
+
                             <lightning-tabset>
                                 <lightning-tab label="Donation History">
                                     <lightning-datatable
@@ -365,9 +392,14 @@
                         </template>
                     </div>
                     <footer class="slds-modal__footer">
-                        <lightning-button label="Book Seva" onclick={handleBookSevaFromProfile} class="slds-var-m-right_small"></lightning-button>
-                        <lightning-button label="Add Donation" variant="brand" onclick={handleAddDonationFromProfile} class="slds-var-m-right_small"></lightning-button>
-                        <lightning-button label="Open Contact Record" onclick={handleOpenContactRecord} class="slds-var-m-right_small"></lightning-button>
+                        <template if:true={isProfileNetworkOnly}>
+                            <lightning-button label="Register in My Temple" variant="brand" onclick={handleAdoptFromProfile} class="slds-var-m-right_small"></lightning-button>
+                        </template>
+                        <template if:false={isProfileNetworkOnly}>
+                            <lightning-button label="Book Seva" onclick={handleBookSevaFromProfile} class="slds-var-m-right_small"></lightning-button>
+                            <lightning-button label="Add Donation" variant="brand" onclick={handleAddDonationFromProfile} class="slds-var-m-right_small"></lightning-button>
+                            <lightning-button label="Open Contact Record" onclick={handleOpenContactRecord} class="slds-var-m-right_small"></lightning-button>
+                        </template>
                         <lightning-button label="Close" onclick={closeModals}></lightning-button>
                     </footer>
                 </div>

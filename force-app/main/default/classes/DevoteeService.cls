@@ -55,9 +55,32 @@ public with sharing class DevoteeService {
 
     public class MobileLookupResult {
         @AuraEnabled public Boolean found = false;
+        @AuraEnabled public Boolean foundInOtherTemple = false;
+        @AuraEnabled public String registeredTempleName;
         @AuraEnabled public Contact contact;
         @AuraEnabled public List<Donation__c> donations = new List<Donation__c>();
         @AuraEnabled public List<Seva_Booking__c> sevaBookings = new List<Seva_Booking__c>();
+    }
+
+    public class NetworkDevoteeSummary {
+        @AuraEnabled public Id id;
+        @AuraEnabled public String name;
+        @AuraEnabled public String firstName;
+        @AuraEnabled public String lastName;
+        @AuraEnabled public String devoteeCode;
+        @AuraEnabled public String email;
+        @AuraEnabled public String phone;
+        @AuraEnabled public String mobilePhone;
+        @AuraEnabled public String normalizedMobile;
+        @AuraEnabled public String gotra;
+        @AuraEnabled public String nakshatra;
+        @AuraEnabled public String rashi;
+        @AuraEnabled public String preferredLanguage;
+        @AuraEnabled public String registrationSource;
+        @AuraEnabled public Boolean communicationConsent;
+        @AuraEnabled public Id accountId;
+        @AuraEnabled public String registeredTempleName;
+        @AuraEnabled public Boolean isLocalTemple;
     }
 
     public class UserContext {
@@ -160,9 +183,22 @@ public with sharing class DevoteeService {
 
         MobileLookupResult res = new MobileLookupResult();
         if (matches.isEmpty()) {
+            if (FeatureManagement.checkPermission('TC_Manage_Devotees')) {
+                Contact networkMatch = new NetworkDirectoryLookup().findBasicByMobile(
+                    getDevoteeRecordTypeId(), templeId, norm, candidates
+                );
+                if (networkMatch != null) {
+                    res.found = true;
+                    res.foundInOtherTemple = true;
+                    res.registeredTempleName = networkMatch.Account != null ? networkMatch.Account.Name : 'Other Peetham Temple';
+                    res.contact = networkMatch;
+                }
+            }
             return res;
         }
         res.found = true;
+        res.foundInOtherTemple = false;
+        res.registeredTempleName = matches[0].Account != null ? matches[0].Account.Name : '';
         res.contact = matches[0];
         res.donations = [
             SELECT Id, Name, Temple__c, Temple__r.Name, Donation_Date__c, Amount__c, Payment_Mode__c, Donation_Purpose__c, Status__c
@@ -513,6 +549,100 @@ public with sharing class DevoteeService {
             Consent_Captured_Date__c = input.communicationConsent == true ? System.now() : null,
             Family_Details__c = input.familyDetails
         );
+    }
+
+    /**
+     * @description Lists devotees in the employee's accessible temple(s) PLUS basic identity info
+     *              (Name, Mobile, Email, Gotra/Nakshatra, Registered Temple) for devotees across
+     *              other temples in the Peetham so any temple can discover a visiting devotee
+     *              without ever accessing donations, receipts, or sevas of other temples.
+     */
+    @AuraEnabled(cacheable=true)
+    public static List<NetworkDevoteeSummary> searchPeethamDevotees(String searchTerm, Id templeId) {
+        if (!FeatureManagement.checkPermission('TC_Manage_Devotees')) {
+            return new List<NetworkDevoteeSummary>();
+        }
+        Set<Id> accessibleTempleIds = new Set<Id>();
+        for (Account a : [SELECT Id FROM Account WHERE RecordType.DeveloperName = 'Temple' WITH USER_MODE]) {
+            accessibleTempleIds.add(a.Id);
+        }
+        List<Contact> rows = new NetworkDirectoryLookup().searchNetworkContacts(
+            getDevoteeRecordTypeId(), searchTerm, templeId, normalizeMobileDigits(searchTerm)
+        );
+        List<NetworkDevoteeSummary> out = new List<NetworkDevoteeSummary>();
+        for (Contact c : rows) {
+            NetworkDevoteeSummary s = new NetworkDevoteeSummary();
+            s.id = c.Id;
+            s.name = c.Name;
+            s.firstName = c.FirstName;
+            s.lastName = c.LastName;
+            s.devoteeCode = c.Devotee_Code__c;
+            s.email = c.Email;
+            s.phone = c.Phone;
+            s.mobilePhone = c.MobilePhone;
+            s.normalizedMobile = c.Normalized_Mobile__c;
+            s.gotra = c.Gotra__c;
+            s.nakshatra = c.Nakshatra__c;
+            s.rashi = c.Rashi__c;
+            s.preferredLanguage = c.Preferred_Language__c;
+            s.registrationSource = c.Registration_Source__c;
+            s.communicationConsent = c.Communication_Consent__c;
+            s.accountId = c.AccountId;
+            s.registeredTempleName = c.Account != null ? c.Account.Name : '';
+            s.isLocalTemple = c.AccountId != null && accessibleTempleIds.contains(c.AccountId);
+            out.add(s);
+        }
+        return out;
+    }
+
+    private without sharing class NetworkDirectoryLookup {
+        public Contact findBasicByMobile(Id rtId, Id excludeTempleId, String norm, Set<String> candidates) {
+            List<Contact> others = [
+                SELECT Id, Name, FirstName, LastName, Email, Phone, MobilePhone,
+                       Normalized_Mobile__c, Devotee_Code__c, AccountId, Account.Name,
+                       Gotra__c, Nakshatra__c, Rashi__c, Preferred_Language__c,
+                       Communication_Consent__c
+                FROM Contact
+                WHERE RecordTypeId = :rtId
+                  AND AccountId != :excludeTempleId
+                  AND (Normalized_Mobile__c = :norm OR MobilePhone IN :candidates OR Phone IN :candidates)
+                ORDER BY CreatedDate ASC
+                LIMIT 1
+            ];
+            return others.isEmpty() ? null : others[0];
+        }
+
+        public List<Contact> searchNetworkContacts(Id rtId, String searchTerm, Id templeId, String normDigits) {
+            String term = String.isBlank(searchTerm) ? '%' : '%' + String.escapeSingleQuotes(searchTerm.trim()) + '%';
+            String normTerm = !String.isBlank(normDigits) ? '%' + normDigits + '%' : term;
+            if (templeId != null) {
+                return [
+                    SELECT Id, Name, FirstName, LastName, Email, Phone, MobilePhone,
+                           Normalized_Mobile__c, Devotee_Code__c, Gotra__c, Nakshatra__c, Rashi__c,
+                           Preferred_Language__c, Communication_Consent__c, Registration_Source__c,
+                           AccountId, Account.Name
+                    FROM Contact
+                    WHERE RecordTypeId = :rtId
+                      AND AccountId = :templeId
+                      AND (Name LIKE :term OR Email LIKE :term OR Phone LIKE :term OR MobilePhone LIKE :term
+                           OR Normalized_Mobile__c LIKE :normTerm OR Devotee_Code__c LIKE :term)
+                    ORDER BY Name ASC
+                    LIMIT 100
+                ];
+            }
+            return [
+                SELECT Id, Name, FirstName, LastName, Email, Phone, MobilePhone,
+                       Normalized_Mobile__c, Devotee_Code__c, Gotra__c, Nakshatra__c, Rashi__c,
+                       Preferred_Language__c, Communication_Consent__c, Registration_Source__c,
+                       AccountId, Account.Name
+                FROM Contact
+                WHERE RecordTypeId = :rtId
+                  AND (Name LIKE :term OR Email LIKE :term OR Phone LIKE :term OR MobilePhone LIKE :term
+                       OR Normalized_Mobile__c LIKE :normTerm OR Devotee_Code__c LIKE :term)
+                ORDER BY Name ASC
+                LIMIT 100
+            ];
+        }
     }
 
     private static Set<String> collectPhoneCandidates(String phone, String mobilePhone) {

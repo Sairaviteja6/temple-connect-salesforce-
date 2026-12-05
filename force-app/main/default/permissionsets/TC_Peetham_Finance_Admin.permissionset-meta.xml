@@ -2,10 +2,12 @@
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <applicationVisibilities><application>Temple_Connect</application><visible>true</visible></applicationVisibilities>
     <classAccesses><apexClass>AnalyticsController</apexClass><enabled>true</enabled></classAccesses>
+    <classAccesses><apexClass>DonationService</apexClass><enabled>true</enabled></classAccesses>
     <classAccesses><apexClass>TempleService</apexClass><enabled>true</enabled></classAccesses>
     <customPermissions><enabled>true</enabled><name>TC_Access_Peetham_Command</name></customPermissions>
     <customPermissions><enabled>true</enabled><name>TC_View_Consolidated_Reports</name></customPermissions>
     <description>Consolidated financial summary visibility across Peetham temples (aggregate totals only; no access to individual devotees or transactions).</description>
+    <fieldPermissions><editable>false</editable><field>Account.BillingAddress</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>false</editable><field>Account.Daily_Darshan_Timings__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>false</editable><field>Account.District__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>false</editable><field>Account.Institution_Type__c</field><readable>true</readable></fieldPermissions>
@@ -13,6 +15,7 @@
     <fieldPermissions><editable>false</editable><field>Account.Operational_Status__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>false</editable><field>Account.Organization_Code__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>false</editable><field>Account.Organization_Type__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>false</editable><field>Account.ParentId</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>false</editable><field>Account.Presiding_Deity__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>false</editable><field>Account.Primary_Admin__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>false</editable><field>Account.Primary_Email__c</field><readable>true</readable></fieldPermissions>
@@ -30,6 +33,10 @@
     <recordTypeVisibilities><recordType>Account.Temple</recordType><visible>true</visible></recordTypeVisibilities>
     <tabSettings><tab>TC_Analytics_Dashboard</tab><visibility>Visible</visibility></tabSettings>
     <tabSettings><tab>TC_Peetham_Dashboard</tab><visibility>Visible</visibility></tabSettings>
+    <tabSettings><tab>standard-Account</tab><visibility>Visible</visibility></tabSettings>
+    <tabSettings><tab>standard-Dashboard</tab><visibility>Visible</visibility></tabSettings>
+    <tabSettings><tab>standard-report</tab><visibility>Visible</visibility></tabSettings>
     <userPermissions><enabled>true</enabled><name>LightningExperienceUser</name></userPermissions>
     <userPermissions><enabled>true</enabled><name>RunReports</name></userPermissions>
+    <userPermissions><enabled>true</enabled><name>ViewPublicReports</name></userPermissions>
 </PermissionSet>

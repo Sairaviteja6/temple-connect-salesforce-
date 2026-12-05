@@ -436,8 +436,10 @@ public with sharing class DonationService {
      */
     @AuraEnabled(cacheable=true)
     public static IncomeExpenditureStatement getIncomeExpenditureStatementByOrg(Id organizationId, Id templeId, Date startDate, Date endDate) {
-        if (FeatureManagement.checkPermission('TC_Access_Peetham_Command') && templeId == null
-            && !Schema.sObjectType.Donation__c.isAccessible()) {
+        if ((FeatureManagement.checkPermission('TC_Access_Peetham_Command')
+                || FeatureManagement.checkPermission('TC_View_Consolidated_Reports'))
+                && templeId == null
+                && !Schema.sObjectType.Donation__c.isAccessible()) {
             return AnalyticsController.getPeethamIncomeExpenditureStatement(organizationId, startDate, endDate);
         }
 

@@ -11,7 +11,7 @@ import updateTempleDetails from '@salesforce/apex/TempleService.updateTempleDeta
 import ensureTempleSharingGroup from '@salesforce/apex/TempleService.ensureTempleSharingGroup';
 import assignEmployeeToTemple from '@salesforce/apex/TempleService.assignEmployeeToTemple';
 import syncAndVerifyTempleAccess from '@salesforce/apex/TempleService.syncAndVerifyTempleAccess';
-import getCurrentUserContext from '@salesforce/apex/DevoteeService.getCurrentUserContext';
+import getCurrentUserContext from '@salesforce/apex/TempleService.getCurrentUserContext';
 
 const PERMISSION_SET_OPTIONS = [
     { label: 'Temple Admin (Full Temple Management)', value: 'TC_Temple_Admin' },

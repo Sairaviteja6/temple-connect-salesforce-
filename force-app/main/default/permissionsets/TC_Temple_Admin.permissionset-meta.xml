@@ -17,6 +17,7 @@
     <customPermissions><enabled>true</enabled><name>TC_Manage_Inventory</name></customPermissions>
     <customPermissions><enabled>true</enabled><name>TC_Manage_Sevas</name></customPermissions>
     <description>Temple Administrator access scoped via sharing to assigned Temple records only.</description>
+    <fieldPermissions><editable>false</editable><field>Account.BillingAddress</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Account.Daily_Darshan_Timings__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>false</editable><field>Account.District__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>false</editable><field>Account.Institution_Type__c</field><readable>true</readable></fieldPermissions>
@@ -25,6 +26,7 @@
     <fieldPermissions><editable>false</editable><field>Account.Established_Date__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Account.Operational_Status__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>false</editable><field>Account.Organization_Type__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>false</editable><field>Account.ParentId</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Account.Presiding_Deity__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>false</editable><field>Account.Primary_Admin__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Account.Primary_Email__c</field><readable>true</readable></fieldPermissions>

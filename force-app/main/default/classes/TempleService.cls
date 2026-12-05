@@ -479,23 +479,37 @@ public with sharing class TempleService {
     }
 
     @AuraEnabled(cacheable=true)
+    public static DevoteeService.UserContext getCurrentUserContext() {
+        return DevoteeService.getCurrentUserContext();
+    }
+
+    @AuraEnabled(cacheable=true)
     public static List<UserOption> getInternalUsers() {
-        List<UserOption> options = new List<UserOption>();
-        for (User u : [
-            SELECT Id, Name, Email
-            FROM User
-            WHERE IsActive = true AND UserType = 'Standard'
-            WITH USER_MODE
-            ORDER BY Name ASC
-            LIMIT 50
-        ]) {
-            UserOption opt = new UserOption();
-            opt.id = u.Id;
-            opt.name = u.Name;
-            opt.email = u.Email;
-            options.add(opt);
+        if (!FeatureManagement.checkPermission('TC_Manage_Temples')
+            && !FeatureManagement.checkPermission('TC_Manage_Devotees')) {
+            return new List<UserOption>();
         }
-        return options;
+        return new UserDirectory().fetchActiveStandardUsers();
+    }
+
+    private without sharing class UserDirectory {
+        public List<UserOption> fetchActiveStandardUsers() {
+            List<UserOption> options = new List<UserOption>();
+            for (User u : [
+                SELECT Id, Name, Email
+                FROM User
+                WHERE IsActive = true AND UserType = 'Standard'
+                ORDER BY Name ASC
+                LIMIT 50
+            ]) {
+                UserOption opt = new UserOption();
+                opt.id = u.Id;
+                opt.name = u.Name;
+                opt.email = u.Email;
+                options.add(opt);
+            }
+            return options;
+        }
     }
 
     private static List<TempleSummary> buildTempleSummaries(List<Account> temples) {

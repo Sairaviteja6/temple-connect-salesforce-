@@ -1,7 +1,11 @@
 @IsTest
 private class TempleSharingTest {
     private static User createRoleUser(String suffix, String permSetName, Id roleId) {
-        Profile stdProfile = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
+        return createRoleUserWithProfile(suffix, permSetName, roleId, 'Standard User');
+    }
+
+    private static User createRoleUserWithProfile(String suffix, String permSetName, Id roleId, String profileName) {
+        Profile p = [SELECT Id FROM Profile WHERE Name = :profileName LIMIT 1];
         String uniq = String.valueOf(DateTime.now().getTime()) + suffix;
         User u = new User(
             FirstName = 'Share',
@@ -13,7 +17,7 @@ private class TempleSharingTest {
             LanguageLocaleKey = 'en_US',
             LocaleSidKey = 'en_IN',
             TimeZoneSidKey = 'Asia/Kolkata',
-            ProfileId = stdProfile.Id,
+            ProfileId = p.Id,
             UserRoleId = roleId
         );
         insert u;
@@ -40,8 +44,8 @@ private class TempleSharingTest {
             Id templeAdminRoleId = [SELECT Id FROM UserRole WHERE DeveloperName = 'Temple_Administrator' LIMIT 1].Id;
             Id staffRoleId = [SELECT Id FROM UserRole WHERE DeveloperName = 'Temple_Operations_Staff' LIMIT 1].Id;
 
-            peethamAdmin = createRoleUser('pa', 'TC_Peetham_Admin', peethamRoleId);
-            peethamFinance = createRoleUser('pf', 'TC_Peetham_Finance_Admin', peethamFinRoleId);
+            peethamAdmin = createRoleUserWithProfile('pa', 'TC_Peetham_Admin', peethamRoleId, 'Minimum Access - Salesforce');
+            peethamFinance = createRoleUserWithProfile('pf', 'TC_Peetham_Finance_Admin', peethamFinRoleId, 'Minimum Access - Salesforce');
             templeAAdmin = createRoleUser('ta', 'TC_Temple_Admin', templeAdminRoleId);
             templeBAdmin = createRoleUser('tb', 'TC_Temple_Admin', templeAdminRoleId);
             templeCEmployee = createRoleUser('tc', null, staffRoleId);
@@ -167,6 +171,23 @@ private class TempleSharingTest {
                 crossWriteBlocked = true;
             }
             System.assert(crossWriteBlocked, 'Cross-temple donation write must be denied.');
+
+            // Cross-temple basic devotee discovery (Name & Mobile only; zero donations/sevas exposed)
+            DevoteeService.MobileLookupResult netLookup = DevoteeService.searchDevoteeByMobile(templeAId, '9811100002');
+            System.assertEquals(true, netLookup.found, 'Temple A must discover Temple B devotee basic info by mobile.');
+            System.assertEquals(true, netLookup.foundInOtherTemple);
+            System.assertEquals(0, netLookup.donations.size(), 'Temple B donations must NOT be returned to Temple A.');
+            System.assertEquals(0, netLookup.sevaBookings.size(), 'Temple B seva bookings must NOT be returned to Temple A.');
+
+            List<DevoteeService.NetworkDevoteeSummary> netRows = DevoteeService.searchPeethamDevotees('Deepa', null);
+            Boolean sawDeepa = false;
+            for (DevoteeService.NetworkDevoteeSummary nd : netRows) {
+                if (nd.id == contactBId) {
+                    sawDeepa = true;
+                    System.assertEquals(false, nd.isLocalTemple);
+                }
+            }
+            System.assert(sawDeepa, 'Temple A Devotee CRM directory must surface Temple B basic devotee row.');
         }
 
         // 2. Dynamically provisioned Temple C employee (single login + multi-PS) operates on Temple C, blocked on Temple B
@@ -199,6 +220,13 @@ private class TempleSharingTest {
 
             AnalyticsController.ConsolidatedAnalytics summary = AnalyticsController.getConsolidatedAnalyticsFiltered(peethamId, 'ALL');
             System.assertEquals(29500, summary.totalDonations, 'Peetham Admin must still receive aggregated totals across Temples B and C.');
+
+            // Verify all Peetham console backend calls succeed with Minimum Access + TC_Peetham_Admin
+            System.assertEquals(true, TempleService.getCurrentUserContext().canManageTemples);
+            System.assertEquals(3, TempleService.getOrganizationDashboardMetrics(peethamId).totalTemples);
+            System.assert(!TempleService.getInternalUsers().isEmpty());
+            System.assertEquals(29500, DonationService.getIncomeExpenditureStatementByOrg(peethamId, null, null, null).totalIncome);
+            System.assertNotEquals(null, AnnouncementService.getAnnouncements(null));
         }
 
         System.runAs(peethamFinance) {
@@ -206,6 +234,7 @@ private class TempleSharingTest {
             System.assertEquals(0, [SELECT COUNT() FROM Donation__c], 'Peetham Finance Admin must NOT see individual Donations.');
             AnalyticsController.ConsolidatedAnalytics summary = AnalyticsController.getConsolidatedAnalyticsFiltered(peethamId, 'ALL');
             System.assertEquals(29500, summary.totalDonations);
+            System.assertEquals(29500, DonationService.getIncomeExpenditureStatementByOrg(peethamId, null, null, null).totalIncome);
         }
 
         // 4. Staff volunteer without financial/analytics permissions is blocked from analytics & donations

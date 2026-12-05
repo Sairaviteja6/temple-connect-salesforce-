@@ -2,7 +2,7 @@ import { LightningElement, api, wire } from 'lwc';
 import { NavigationMixin } from 'lightning/navigation';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import getAccessibleTemples from '@salesforce/apex/TempleService.getAccessibleTemples';
-import searchDevotees from '@salesforce/apex/DevoteeService.searchDevotees';
+import searchPeethamDevotees from '@salesforce/apex/DevoteeService.searchPeethamDevotees';
 import searchDevoteeByMobile from '@salesforce/apex/DevoteeService.searchDevoteeByMobile';
 import registerOrLinkDevotee from '@salesforce/apex/DevoteeService.registerOrLinkDevotee';
 import importDevoteesCsv from '@salesforce/apex/DevoteeService.importDevoteesCsv';
@@ -20,19 +20,20 @@ const LANGUAGES = ['English', 'Hindi', 'Telugu', 'Tamil', 'Kannada', 'Malayalam'
 const SOURCES = ['Admin Entry', 'Walk-In', 'QR Code', 'Excel Import'];
 
 const COLUMNS = [
-    { label: 'Code', fieldName: 'Devotee_Code__c', initialWidth: 115 },
+    { label: 'Code', fieldName: 'Devotee_Code__c', initialWidth: 110 },
     { label: 'Devotee Name', fieldName: 'Name' },
+    { label: 'Registered Temple', fieldName: 'registeredTempleName' },
     { label: 'Email', fieldName: 'Email', type: 'email' },
     { label: 'Phone', fieldName: 'phoneLabel', type: 'phone' },
     { label: 'Gotra / Nakshatra', fieldName: 'sankalpamLabel' },
-    { label: 'Language', fieldName: 'Preferred_Language__c', initialWidth: 110 },
-    { label: 'Consent', fieldName: 'Communication_Consent__c', type: 'boolean', initialWidth: 90 },
-    { label: 'Source', fieldName: 'Registration_Source__c', initialWidth: 120 },
+    { label: 'Language', fieldName: 'Preferred_Language__c', initialWidth: 105 },
+    { label: 'Consent', fieldName: 'Communication_Consent__c', type: 'boolean', initialWidth: 85 },
     {
         type: 'action',
         typeAttributes: {
             rowActions: [
-                { label: 'View 360° Profile', name: 'profile' },
+                { label: 'View Profile', name: 'profile' },
+                { label: 'Register in My Temple', name: 'adopt' },
                 { label: 'Open Contact Record', name: 'record' }
             ]
         }
@@ -171,7 +172,7 @@ export default class DevoteeManagement extends NavigationMixin(LightningElement)
     }
 
     get templeFilterOptions() {
-        return [{ label: 'All Accessible Temples', value: 'ALL' }, ...this.templeOptions];
+        return [{ label: 'All Peetham Temples (Basic Network Directory)', value: 'ALL' }, ...this.templeOptions];
     }
 
     get nakshatraOptions() {
@@ -191,10 +192,27 @@ export default class DevoteeManagement extends NavigationMixin(LightningElement)
     }
 
     get devoteeRows() {
-        return this.devotees.map((d) => ({
-            ...d,
-            phoneLabel: d.Phone || d.MobilePhone || '',
-            sankalpamLabel: [d.Gotra__c, d.Nakshatra__c].filter(Boolean).join(' / ') || '—'
+        return (this.devotees || []).map((d) => ({
+            Id: d.id,
+            Name: d.name,
+            FirstName: d.firstName,
+            LastName: d.lastName,
+            Devotee_Code__c: d.devoteeCode,
+            Email: d.email,
+            Phone: d.phone,
+            MobilePhone: d.mobilePhone,
+            Normalized_Mobile__c: d.normalizedMobile,
+            Gotra__c: d.gotra,
+            Nakshatra__c: d.nakshatra,
+            Rashi__c: d.rashi,
+            Preferred_Language__c: d.preferredLanguage,
+            Registration_Source__c: d.registrationSource,
+            Communication_Consent__c: d.communicationConsent,
+            AccountId: d.accountId,
+            registeredTempleName: d.registeredTempleName || '',
+            isLocalTemple: Boolean(d.isLocalTemple),
+            phoneLabel: d.phone || d.mobilePhone || '',
+            sankalpamLabel: [d.gotra, d.nakshatra].filter(Boolean).join(' / ') || '—'
         }));
     }
 
@@ -266,12 +284,30 @@ export default class DevoteeManagement extends NavigationMixin(LightningElement)
         return this.selectedProfile?.contact?.Rashi__c || '—';
     }
 
-    get hasLookupMatch() {
-        return Boolean(this.lookupChecked && this.lookupResult?.found && this.lookupResult?.contact);
+    get hasLocalLookupMatch() {
+        return Boolean(
+            this.lookupChecked &&
+            this.lookupResult?.found &&
+            !this.lookupResult?.foundInOtherTemple &&
+            this.lookupResult?.contact
+        );
+    }
+
+    get hasNetworkLookupMatch() {
+        return Boolean(
+            this.lookupChecked &&
+            this.lookupResult?.found &&
+            this.lookupResult?.foundInOtherTemple &&
+            this.lookupResult?.contact
+        );
     }
 
     get hasLookupMiss() {
         return Boolean(this.lookupChecked && (!this.lookupResult || !this.lookupResult.found));
+    }
+
+    get isProfileNetworkOnly() {
+        return Boolean(this.selectedProfile?.isNetworkReadOnly);
     }
 
     get lookupDonationCount() {
@@ -301,7 +337,7 @@ export default class DevoteeManagement extends NavigationMixin(LightningElement)
         this.isLoading = true;
         try {
             const templeId = this.selectedTempleFilter === 'ALL' ? null : this.selectedTempleFilter;
-            this.devotees = await searchDevotees({ searchTerm: this.searchTerm, templeId });
+            this.devotees = await searchPeethamDevotees({ searchTerm: this.searchTerm, templeId });
         } catch (err) {
             this.showToast('Error', this.extractError(err), 'error');
         } finally {
@@ -352,6 +388,37 @@ export default class DevoteeManagement extends NavigationMixin(LightningElement)
             ...this.blankForm(),
             templeId: this.lookupTempleId || (this.temples[0]?.id || ''),
             phone: this.lookupMobile || ''
+        };
+        this.showRegisterModal = true;
+    }
+
+    openAdoptFromLookup() {
+        const c = this.lookupResult?.contact;
+        if (!c) return;
+        this.prefillAdoptModal(c, this.lookupTempleId || (this.temples[0]?.id || ''));
+    }
+
+    handleAdoptFromProfile() {
+        const c = this.selectedProfile?.contact;
+        if (!c) return;
+        this.showProfileModal = false;
+        const targetTemple = this.selectedTempleFilter !== 'ALL' ? this.selectedTempleFilter : (this.temples[0]?.id || '');
+        this.prefillAdoptModal(c, targetTemple);
+    }
+
+    prefillAdoptModal(contactObj, targetTempleId) {
+        this.form = {
+            ...this.blankForm(),
+            firstName: contactObj.FirstName || '',
+            lastName: contactObj.LastName || contactObj.Name || '',
+            email: contactObj.Email || '',
+            phone: contactObj.MobilePhone || contactObj.Phone || contactObj.Normalized_Mobile__c || '',
+            templeId: targetTempleId,
+            gotra: contactObj.Gotra__c || '',
+            nakshatra: contactObj.Nakshatra__c || '',
+            preferredLanguage: contactObj.Preferred_Language__c || 'English',
+            communicationConsent: Boolean(contactObj.Communication_Consent__c),
+            registrationSource: 'Walk-In'
         };
         this.showRegisterModal = true;
     }
@@ -408,13 +475,30 @@ export default class DevoteeManagement extends NavigationMixin(LightningElement)
         const actionName = event.detail.action.name;
         const row = event.detail.row;
         if (actionName === 'profile') {
+            if (!row.isLocalTemple) {
+                this.selectedProfile = {
+                    contact: row,
+                    donations: [],
+                    sevaBookings: [],
+                    isNetworkReadOnly: true
+                };
+                this.showProfileModal = true;
+                return;
+            }
             try {
                 this.selectedProfile = await getDevoteeProfile({ contactId: row.Id });
                 this.showProfileModal = true;
             } catch (err) {
                 this.showToast('Error', this.extractError(err), 'error');
             }
+        } else if (actionName === 'adopt') {
+            const targetTemple = this.selectedTempleFilter !== 'ALL' ? this.selectedTempleFilter : (this.temples[0]?.id || '');
+            this.prefillAdoptModal(row, targetTemple);
         } else if (actionName === 'record') {
+            if (!row.isLocalTemple) {
+                this.showToast('Cross-Temple Privacy', 'This devotee is registered at another temple. Click "Register in My Temple" to create a local profile.', 'info');
+                return;
+            }
             this[NavigationMixin.Navigate]({
                 type: 'standard__recordPage',
                 attributes: { recordId: row.Id, objectApiName: 'Contact', actionName: 'view' }
