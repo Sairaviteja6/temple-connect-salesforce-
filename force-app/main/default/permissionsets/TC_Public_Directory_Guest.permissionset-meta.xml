@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/soap/04/metadata">
+    <classAccesses><apexClass>TempleConnectPublicController</apexClass><enabled>true</enabled></classAccesses>
+    <description>Least-privilege guest access for the public-safe TempleConnect directory landing page.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>TC Public Directory Guest</label>
+    <pageAccesses><apexPage>TempleConnectPublic</apexPage><enabled>true</enabled></pageAccesses>
+</PermissionSet>

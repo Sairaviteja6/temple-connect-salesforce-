@@ -106,6 +106,7 @@
         <members>TC_Inventory_Manager</members>
         <members>TC_Peetham_Admin</members>
         <members>TC_Peetham_Finance_Admin</members>
+        <members>TC_Public_Directory_Guest</members>
         <members>TC_Seva_Coordinator</members>
         <members>TC_Temple_Accountant</members>
         <members>TC_Temple_Admin</members>
@@ -131,6 +132,8 @@
         <members>TempleServiceTest</members>
         <members>TempleSharingService</members>
         <members>TempleSharingTest</members>
+        <members>TempleConnectPublicController</members>
+        <members>TempleConnectPublicControllerTest</members>
         <members>VisitorStatService</members>
         <name>ApexClass</name>
     </types>
@@ -226,7 +229,12 @@
     </types>
     <types>
         <members>DonationReceiptPDF</members>
+        <members>TempleConnectPublic</members>
         <name>ApexPage</name>
+    </types>
+    <types>
+        <members>TempleConnect</members>
+        <name>CustomSite</name>
     </types>
     <types>
         <members>Devotee_Contact_Record_Page</members>

@@ -44,4 +44,6 @@
     <tabSettings><tab>TC_Analytics_Dashboard</tab><visibility>Visible</visibility></tabSettings>
     <tabSettings><tab>TC_Peetham_Dashboard</tab><visibility>Visible</visibility></tabSettings>
     <tabSettings><tab>TC_Temple_Management</tab><visibility>Visible</visibility></tabSettings>
+    <userPermissions><enabled>true</enabled><name>LightningExperienceUser</name></userPermissions>
+    <userPermissions><enabled>true</enabled><name>RunReports</name></userPermissions>
 </PermissionSet>
