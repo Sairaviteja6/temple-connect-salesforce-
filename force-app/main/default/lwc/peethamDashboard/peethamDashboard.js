@@ -99,7 +99,7 @@ export default class PeethamDashboard extends NavigationMixin(LightningElement) 
     }
 
     get selectedOrgTitle() {
-        return this.selectedOrg ? this.selectedOrg.Name : 'Temple Connect — Multi-Organization Console';
+        return this.selectedOrg ? this.selectedOrg.Name : 'Faith Connect — Multi-Organization Console';
     }
 
     get selectedOrgSubtitle() {

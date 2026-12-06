@@ -4,14 +4,14 @@
         <headerColor>#0176D3</headerColor>
         <shouldOverrideOrgTheme>false</shouldOverrideOrgTheme>
     </brand>
-    <description>Centralized multi-temple management platform built natively on Salesforce Lightning.</description>
+    <description>Centralized multi-faith religious institution CRM (Temples, Churches, Dioceses, Mosques, Gurudwaras &amp; Trusts) built natively on Salesforce Lightning.</description>
     <formFactors>Small</formFactors>
     <formFactors>Large</formFactors>
     <isNavAutoTempTabsDisabled>false</isNavAutoTempTabsDisabled>
     <isNavPersonalizationDisabled>false</isNavPersonalizationDisabled>
     <isNavTabPersistenceDisabled>false</isNavTabPersistenceDisabled>
     <isOmniPinnedViewEnabled>false</isOmniPinnedViewEnabled>
-    <label>Temple Connect</label>
+    <label>Faith Connect</label>
     <navType>Standard</navType>
     <!-- Executive & Governance -->
     <tabs>TC_Peetham_Dashboard</tabs>

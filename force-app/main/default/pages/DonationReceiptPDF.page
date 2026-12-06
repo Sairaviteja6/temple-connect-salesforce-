@@ -74,7 +74,7 @@
                     </table>
 
                     <div class="footer">
-                        Generated natively on Salesforce Temple Connect. This is a computer-generated receipt.
+                        Generated natively on Salesforce Faith Connect. This is a computer-generated receipt.
                     </div>
                 </div>
             </apex:outputPanel>

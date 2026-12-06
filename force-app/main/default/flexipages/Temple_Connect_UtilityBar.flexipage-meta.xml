@@ -110,7 +110,7 @@
         <name>backgroundComponents</name>
         <type>Background</type>
     </flexiPageRegions>
-    <masterLabel>Temple Connect Utility Bar</masterLabel>
+    <masterLabel>Faith Connect Utility Bar</masterLabel>
     <template>
         <name>one:utilityBarTemplateDesktop</name>
         <properties>

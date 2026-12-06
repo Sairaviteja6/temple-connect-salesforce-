@@ -1,4 +1,4 @@
-<apex:page controller="TempleConnectPublicController" showHeader="false" sidebar="false" standardStylesheets="false" docType="html-5.0" title="TempleConnect — Public Directory &amp; CRM Portal">
+<apex:page controller="TempleConnectPublicController" showHeader="false" sidebar="false" standardStylesheets="false" docType="html-5.0" title="FaithConnect — Multi-Faith Public Directory &amp; CRM Portal">
     <html lang="en">
     <head>
         <meta charset="utf-8" />
@@ -35,11 +35,11 @@
         <div class="topbar">
             <div class="header-row">
                 <div>
-                    <h1 class="title">TempleConnect — Peetham &amp; Temple Portal</h1>
-                    <p class="subtitle">Public-Safe Institutional Directory &amp; Aggregate Overview (Individual Devotee &amp; Transaction Records Protected)</p>
+                    <h1 class="title">FaithConnect — Multi-Faith Institution &amp; Branch Portal</h1>
+                    <p class="subtitle">Public-Safe Religious Institution Directory &amp; Aggregate Overview for Temples, Churches, Dioceses &amp; Trusts (Individual Member &amp; Transaction Records Protected)</p>
                 </div>
                 <div>
-                    <a href="{!lightningAppUrl}" target="_blank" class="btn btn-white">Open TempleConnect CRM</a>
+                    <a href="{!lightningAppUrl}" target="_blank" class="btn btn-white">Open FaithConnect CRM</a>
                     <a href="{!orgLoginUrl}" target="_blank" class="btn btn-outline">Salesforce Sign In</a>
                 </div>
             </div>
@@ -117,7 +117,7 @@
             <div class="card">
                 <h2 class="section-title">Authenticated CRM Access (Role-Isolated Demo Personas)</h2>
                 <p style="margin-top: 0; color: var(--muted); font-size: 14px;">
-                    Click <strong>Open TempleConnect CRM</strong> above and sign in at <code>{!orgLoginUrl}</code> using one of the role-isolated accounts to test Devotee Search-First Check-In, Manual Receipts, Seva Bookings, Inventory Accounting, and Peetham Aggregate Dashboards.
+                    Click <strong>Open FaithConnect CRM</strong> above and sign in at <code>{!orgLoginUrl}</code> using one of the role-isolated accounts to test Member Search-First Check-In, Manual Receipts, Service/Seva Bookings, Inventory Accounting, and Governing Body Aggregate Dashboards.
                 </p>
             </div>
         </div>

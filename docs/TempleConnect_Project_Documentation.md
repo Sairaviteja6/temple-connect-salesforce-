@@ -1,10 +1,10 @@
-# Temple Connect: Salesforce CRM Project Documentation
+# Faith Connect: Multi-Faith Salesforce CRM Project Documentation
 
 > **Submission Checklist:** Fill in `[Learner Name, ID]`, `[Batch, Trainer Name]`, `[DD Month YYYY]`, and `[Unlisted Demo Video Link]` below, and paste your captured Salesforce Setup / UI screenshots at each `[Insert Screenshot ...]` marker before exporting to PDF. No org passwords are stored in this document.
 
 | Item | Details |
 | :--- | :--- |
-| **Project** | **Temple Connect — Peetham & Multi-Temple CRM** |
+| **Project** | **Faith Connect — Multi-Faith Religious Institution & Congregation CRM** |
 | **Learner name and ID** | `[Learner Name, ID]` |
 | **Batch and trainer** | `[Batch, Trainer Name]` |
 | **Submission date** | `[DD Month YYYY]` |
@@ -19,28 +19,28 @@
 
 ## 1. Project Overview
 
-**Temple Connect** is a native Salesforce Lightning CRM built for a central Hindu spiritual institution (**Peetham** — *Sri Sringeri Sharada Peetham*, `ORG-SRINGERI`) and its affiliated **Temples and Branches** across India (*Bengaluru `SRN-BLR`, Kalady `SRN-KLD`, Hyderabad `SRN-HYD`, Srisailam `SRN-SRS`, Chennai `SRN-CHN`, Varanasi `SRN-VNS`*). Peetham Executives use it to onboard temples and track consolidated surplus across branches without viewing private devotee PII, while Temple Admins, Accountants, Seva Coordinators, and Counter Volunteers use it daily to check in devotees, issue official PDF donation receipts, schedule Sevas, approve itemized expenses, and control Prasadam/inventory stock.
+**Faith Connect** is a native Salesforce Lightning CRM designed as a universal, faith-agnostic platform for religious governing bodies (Dioceses, Peethams, Trusts, Endowment Boards, Sanghas) and their affiliated places of worship across faiths (**Christian Churches, Hindu Temples, Gurudwaras, Masjids, Buddhist Viharas, and charitable spiritual centres**). Central governing executives use it to onboard regional branches and monitor consolidated offerings and budgets without viewing private congregant PII, while local Branch Administrators, Accountants, Service/Seva Coordinators, and Counter Volunteers use it daily to check in members/devotees, issue official PDF offering receipts, schedule religious services/ceremonies, approve itemized expenses, and control community kitchen/material stock. *(In the live reference org, the platform is demonstrated with Sri Sringeri Sharada Peetham (`ORG-SRINGERI`) and 6 affiliated branches across India — `SRN-BLR`, `SRN-KLD`, `SRN-HYD`, `SRN-SRS`, `SRN-CHN`, `SRN-VNS` — while remaining directly applicable to Churches, Parishes, Masjids, Gurudwaras, and any multi-branch religious trust; underlying Salesforce schema API identifiers such as `Temple_Connect`, `Temple__c`, and `Seva__c` are preserved for deployment stability.)*
 
-**Key features:** **Single-Peetham Multi-Temple Hierarchy (`Account.ParentId`) & Aggregate Analytics**, **Temple-Isolated Devotee CRM (`Temple_Mobile_Key__c`) with Cross-Temple Basic Discovery**, **Manual Counter Donations, Concurrency-Safe Receipts (`TC-YYYY-XXXXXX`), Visualforce PDF & Expense Approvals**, **Seva Booking Lifecycle, Prasadam Counter Sales & Automated Inventory Alerts**.
+**Key features:** **Multi-Faith Governing Body & Local Branch Hierarchy (`Account.ParentId`) with Aggregate Analytics**, **Branch-Isolated Member/Devotee CRM (`Temple_Mobile_Key__c`) with Cross-Branch Basic Discovery**, **Manual Counter Offerings/Donations, Concurrency-Safe Receipts (`TC-YYYY-XXXXXX`), Visualforce PDF & Expense Approvals**, **Service/Seva Booking Lifecycle, Community Kitchen/Prasadam Sales & Automated Inventory Alerts**.
 
 ---
 
 ## 2. Objectives
 
-The main goal of Temple Connect is to replace disconnected temple registers and spreadsheets with a unified, privacy-preserving Salesforce CRM that gives Peetham leadership real-time financial oversight while keeping each temple's devotee and transaction records strictly isolated.
+The main goal of **Faith Connect** is to replace disconnected parish/temple registers and paper receipt books with a unified, privacy-preserving Salesforce CRM usable across any religious denomination—giving parent governing boards real-time financial oversight while keeping each local congregation's member and financial records strictly isolated.
 
-- **Temple-Scoped Devotee Management & Cross-Branch Discovery:** Prevents duplicate devotee profiles inside each temple (`Temple_Mobile_Key__c`) while enabling counter staff to recognize visiting devotees across temples without exposing prior donations or Seva bookings.
-- **Streamlined Counter Bookings, Donations & Approvals:** Cuts counter queue time via guided Screen Flow intake, concurrency-safe sequential receipt numbering (`FOR UPDATE`), printable PDF receipts, itemized Expense roll-ups, and automated Expense Approval locking.
-- **Audit-Ready Financial & Inventory Governance:** Enforces `Private` sharing, Role separation, Field History Tracking, real-time low-stock alerts/resets, scheduled batch audits, and role-aware dynamic dashboards.
+- **Faith-Inclusive Congregation Management & Cross-Branch Discovery:** Prevents duplicate member/devotee profiles inside each branch (`Temple_Mobile_Key__c`) while enabling counter staff to recognize visiting congregants across branches (parishes/temples/centres) without exposing prior offerings or service bookings.
+- **Streamlined Service/Ceremony Bookings, Offerings & Approvals:** Cuts counter queue time via guided Screen Flow intake, concurrency-safe sequential receipt numbering (`FOR UPDATE`), printable PDF receipts, itemized Expense roll-ups, and automated Expense Approval locking.
+- **Audit-Ready Financial & Inventory Governance:** Enforces `Private` sharing, Role separation, Field History Tracking, real-time low-stock alerts/resets, scheduled batch audits, and role-aware dynamic dashboards across any religious network.
 
 ---
 
 ## 3. Requirement Analysis and Scope
 
 **Business requirements:**
-1. Model one parent Peetham (`Sri Sringeri Sharada Peetham`) governing multiple regional Temple Accounts so Peetham leadership views aggregate financial totals only.
-2. Isolate operational data (`Contact`, `Donation__c`, `Donation_Receipt__c`, `Expense__c`, `Seva_Booking__c`, `Inventory_Item__c`, `Stock_Transaction__c`) per Temple so staff at Temple A (`SRN-BLR`) cannot access Temple B (`SRN-KLD`) transactions.
-3. Enforce per-temple mobile uniqueness (`<Temple_Code>-<10DigitMobile>`) while allowing the same mobile across different temples and sharing read-only basic identity during cross-temple search.
+1. Model one parent governing religious organization (e.g., Diocese, Peetham, Trust, or Board) managing multiple regional worship centres/branches across any faith so central leadership views aggregate financial totals only.
+2. Isolate operational data (`Contact`, `Donation__c`, `Donation_Receipt__c`, `Expense__c`, `Seva_Booking__c`, `Inventory_Item__c`, `Stock_Transaction__c`) per branch so staff at Branch A (`SRN-BLR`) cannot access Branch B (`SRN-KLD`) transactions.
+3. Enforce per-branch mobile uniqueness (`<Branch_Code>-<10DigitMobile>`) while allowing the same mobile across different branches and sharing read-only basic identity during cross-branch search.
 4. Support counter payment modes (`Cash`, `UPI`, `Card`, `Bank Transfer`), sequential PDF receipts, itemized Expense approvals (`TC_Expense_Approval`), and canonical inventory accounting (`Purchase`, `Sale`, `Free Distribution`, `Wastage`, `Adjustment`).
 
 **Scope:**
@@ -397,7 +397,7 @@ classDiagram
 
 ## 8. Conclusion
 
-Temple Connect delivers a secure, production-structured Salesforce Lightning CRM tailored to single-Peetham governance and multi-temple operations. Through detached Role hierarchies, dynamic Public Group sharing, `Private` OWD, fault-handled Flows, Approval locking, Custom Metadata configuration, OOP notification channels, Scheduled Batch Apex, custom SLDS Lightning Web Components, and **21 / 21 passing Apex tests (`87%` org-wide coverage)** verified across 200-record bulk loads, the project demonstrates full-stack Salesforce declarative and programmatic proficiency and is completely tested and documented.
+**Faith Connect** delivers a secure, faith-inclusive, production-structured Salesforce Lightning CRM tailored for central religious governing bodies and multi-branch worship centres (Hindu Temples, Christian Churches/Dioceses, Gurudwaras, Masjids, and Spiritual Trusts). Through detached Role hierarchies, dynamic Public Group sharing, `Private` OWD, fault-handled Flows, Approval locking, Custom Metadata configuration, OOP notification channels, Scheduled Batch Apex, custom SLDS Lightning Web Components, and **21 / 21 passing Apex tests (`87%` org-wide coverage)** verified across 200-record bulk loads, the project demonstrates full-stack Salesforce declarative and programmatic proficiency and is completely tested and documented.
 
 ---
 
